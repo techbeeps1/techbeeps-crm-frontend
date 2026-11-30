@@ -12,6 +12,9 @@ import {
   MdExpandLess,
   MdClose,
   MdCompareArrows,
+  MdAdd,
+  MdDelete,
+  MdDifference,
 } from 'react-icons/md';
 
 interface FieldDef {
@@ -59,6 +62,8 @@ const PricingSettingsPage: React.FC = () => {
   const [definitions, setDefinitions] = useState<GroupDef[]>([]);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<number>(3);
+  const [activeVersionNum, setActiveVersionNum] = useState<number>(3);
+  const [publishDate, setPublishDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [settingsData, setSettingsData] = useState<Record<string, any>>({});
   const [isActiveVersion, setIsActiveVersion] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
@@ -66,6 +71,8 @@ const PricingSettingsPage: React.FC = () => {
   const [openGroup, setOpenGroup] = useState<string>('arbeid');
   const [simulating, setSimulating] = useState<boolean>(false);
   const [simulationResults, setSimulationResults] = useState<SimulationRow[] | null>(null);
+  const [diffLoading, setDiffLoading] = useState<boolean>(false);
+  const [diffResults, setDiffResults] = useState<Array<{ path: string; oldValue: any; newValue: any }> | null>(null);
 
   const fetchInitial = async () => {
     setLoading(true);
@@ -79,7 +86,9 @@ const PricingSettingsPage: React.FC = () => {
       if (verRes.data?.versions) setVersions(verRes.data.versions);
       if (activeRes.data?.settings) {
         setSettingsData(activeRes.data.settings);
-        setSelectedVersion(activeRes.data.version || 3);
+        const ver = activeRes.data.version || 3;
+        setSelectedVersion(ver);
+        setActiveVersionNum(ver);
         setIsActiveVersion(Boolean(activeRes.data.isActive));
       }
     } catch (err: any) {
@@ -120,6 +129,28 @@ const PricingSettingsPage: React.FC = () => {
     setSettingsData((prev) => {
       const arr = Array.isArray(prev[groupKey]) ? [...prev[groupKey]] : [];
       arr[idx] = { ...arr[idx], [fieldKey]: value };
+      return { ...prev, [groupKey]: arr };
+    });
+  };
+
+  const handleAddArrayRow = (groupKey: string) => {
+    setSettingsData((prev) => {
+      const arr = Array.isArray(prev[groupKey]) ? [...prev[groupKey]] : [];
+      const template = arr.length > 0 ? { ...arr[0] } : { id: `item_${Date.now()}`, naam: 'New Item' };
+      Object.keys(template).forEach((k) => {
+        if (typeof template[k] === 'number') template[k] = 0;
+        else if (typeof template[k] === 'boolean') template[k] = false;
+        else if (k === 'id') template[k] = `${groupKey}_${arr.length + 1}`;
+        else if (k === 'naam') template[k] = 'New Item';
+      });
+      return { ...prev, [groupKey]: [...arr, template] };
+    });
+  };
+
+  const handleDeleteArrayRow = (groupKey: string, idx: number) => {
+    setSettingsData((prev) => {
+      const arr = Array.isArray(prev[groupKey]) ? [...prev[groupKey]] : [];
+      arr.splice(idx, 1);
       return { ...prev, [groupKey]: arr };
     });
   };
@@ -174,11 +205,28 @@ const PricingSettingsPage: React.FC = () => {
     }
   };
 
+  const handleDiff = async () => {
+    setDiffLoading(true);
+    try {
+      const res = await axios.get(`${apiPath}/api/pricing-v3/settings/diff/${activeVersionNum}/${selectedVersion}`);
+      if (res.data?.differences) {
+        setDiffResults(res.data.differences);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to compute diff');
+    } finally {
+      setDiffLoading(false);
+    }
+  };
+
   const handleActivate = async () => {
     try {
-      await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/activate`);
-      toast.success(`Version v${selectedVersion} is now LIVE / Active!`);
+      await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/activate`, {
+        startDate: publishDate,
+      });
+      toast.success(`Version v${selectedVersion} is now LIVE / Active (effective ${publishDate})!`);
       setIsActiveVersion(true);
+      setActiveVersionNum(selectedVersion);
       const verRes = await axios.get(`${apiPath}/api/pricing-v3/settings/versions`);
       if (verRes.data?.versions) setVersions(verRes.data.versions);
     } catch (err: any) {
@@ -248,6 +296,16 @@ const PricingSettingsPage: React.FC = () => {
             <MdPlayArrow /> {simulating ? 'Simulating...' : 'Simulate'}
           </button>
 
+          {!isActiveVersion && (
+            <button
+              onClick={handleDiff}
+              disabled={diffLoading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+            >
+              <MdDifference /> {diffLoading ? 'Comparing...' : `Diff vs v${activeVersionNum}`}
+            </button>
+          )}
+
           <button
             onClick={handleSave}
             disabled={saving}
@@ -257,12 +315,21 @@ const PricingSettingsPage: React.FC = () => {
           </button>
 
           {!isActiveVersion && (
-            <button
-              onClick={handleActivate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-700"
-            >
-              <MdCheckCircle /> Publish Live
-            </button>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={publishDate}
+                onChange={(e) => setPublishDate(e.target.value)}
+                title="Effective Start Date"
+                className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-700"
+              />
+              <button
+                onClick={handleActivate}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-700"
+              >
+                <MdCheckCircle /> Publish Live
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -309,6 +376,7 @@ const PricingSettingsPage: React.FC = () => {
                                   {colKey}
                                 </th>
                               ))}
+                            <th className="px-3 py-2 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -341,10 +409,29 @@ const PricingSettingsPage: React.FC = () => {
                                   )}
                                 </td>
                               ))}
+                              <td className="px-3 py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteArrayRow(def.key, idx)}
+                                  title="Delete row"
+                                  className="rounded p-1 text-red-500 hover:bg-red-50"
+                                >
+                                  <MdDelete />
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleAddArrayRow(def.key)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                          <MdAdd /> Add Item
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -463,6 +550,64 @@ const PricingSettingsPage: React.FC = () => {
             <div className="mt-5 flex justify-end">
               <button
                 onClick={() => setSimulationResults(null)}
+                className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Diff Viewer Modal */}
+      {diffResults && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl dark:bg-boxdark">
+            <div className="mb-4 flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2">
+                <MdDifference className="text-2xl text-indigo-600" />
+                <h2 className="text-lg font-bold text-black dark:text-white">
+                  Changes: Active v{activeVersionNum} vs Draft v{selectedVersion} ({diffResults.length} differences)
+                </h2>
+              </div>
+              <button
+                onClick={() => setDiffResults(null)}
+                className="rounded-lg p-1 text-gray-500 hover:bg-gray-100"
+              >
+                <MdClose className="text-xl" />
+              </button>
+            </div>
+
+            {diffResults.length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-500">
+                No differences found between v{activeVersionNum} and v{selectedVersion}.
+              </p>
+            ) : (
+              <div className="max-h-96 overflow-y-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs uppercase text-gray-500">
+                      <th className="py-2 pr-4">Setting Key</th>
+                      <th className="py-2 pr-4">Active (v{activeVersionNum})</th>
+                      <th className="py-2">Draft (v{selectedVersion})</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {diffResults.map((d, i) => (
+                      <tr key={i}>
+                        <td className="py-2 pr-4 font-mono text-xs">{d.path}</td>
+                        <td className="py-2 pr-4 text-red-600">{JSON.stringify(d.oldValue)}</td>
+                        <td className="py-2 font-semibold text-green-600">{JSON.stringify(d.newValue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => setDiffResults(null)}
                 className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
               >
                 Close

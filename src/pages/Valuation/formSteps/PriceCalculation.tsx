@@ -32,6 +32,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
     const [certificateCharge, setCertificateCharge] = useState<any>(0)
     const [movingLiftCharges, setMovingLiftCharges] = useState<any>(0)
     const [totalPrice, setTotalPrice] = useState<any>(0);
+    const [engineV3Price, setEngineV3Price] = useState<number | null>(null);
+    const [useEngineV3Primary, setUseEngineV3Primary] = useState<boolean>(true);
     const priceAgreement = watch("priceAgree");
     const lastAddressKey = useRef<string>('');
     const routeRequestId = useRef<number>(0);
@@ -585,18 +587,37 @@ useEffect(() => {
         const validAssemblingCharge = isAssemblingSelected && !isNaN(Number(totalAssemblingCharge)) ? Number(totalAssemblingCharge) : 0;
         const validTotalDismantleCharge = isDisassemblingSelected && !isNaN(Number(totalDismantleCharge)) ? Number(totalDismantleCharge) : 0;
         const validTotalStorageCharge = isStorageSelected && !isNaN(Number(totalStorageCharge)) ? Number(totalStorageCharge) : 0;
-        setTotalPrice(validTotalSum + validTotalStorageCharge + validAssemblingCharge + validTotalDismantleCharge + validPackingCharges + validUnpackingCharges + validMovingLiftCharges + validMovingPackagesCharge + validInsuranceCharge + validMaterialsCharge + validCertificateCharge);
-    }, [totalSum, totalAssemblingCharge, totalStorageCharge, totalDismantleCharge, packingCharges, unpackingCharges, movingLiftCharges, movingPackagesCharge, insuranceCharge, materialsCharge, certificateCharge, isPackingSelected, isUnpackingSelected, isMovingLiftSelected, isMovingPackagesSelected, isInsuranceSelected, isCertificateSelected, isAssemblingSelected, isDisassemblingSelected, isStorageSelected]);
+        const legacyTotal = validTotalSum + validTotalStorageCharge + validAssemblingCharge + validTotalDismantleCharge + validPackingCharges + validUnpackingCharges + validMovingLiftCharges + validMovingPackagesCharge + validInsuranceCharge + validMaterialsCharge + validCertificateCharge;
+        const resolvedTotal = useEngineV3Primary && engineV3Price !== null ? engineV3Price : legacyTotal;
+        setTotalPrice(resolvedTotal);
+        setValue('totalPrice', resolvedTotal);
+    }, [useEngineV3Primary, engineV3Price, totalSum, totalAssemblingCharge, totalStorageCharge, totalDismantleCharge, packingCharges, unpackingCharges, movingLiftCharges, movingPackagesCharge, insuranceCharge, materialsCharge, certificateCharge, isPackingSelected, isUnpackingSelected, isMovingLiftSelected, isMovingPackagesSelected, isInsuranceSelected, isCertificateSelected, isAssemblingSelected, isDisassemblingSelected, isStorageSelected]);
 
     return (
         <div className="p-5 flex flex-col gap-2">
-            <div className=" flex justify-end gap-5  cursor-pointer">
+            <div className=" flex justify-end items-center gap-4  cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 cursor-pointer">
+                <input
+                    type="checkbox"
+                    checked={useEngineV3Primary}
+                    onChange={(e) => setUseEngineV3Primary(e.target.checked)}
+                    className="h-4 w-4 accent-[#1976d2]"
+                />
+                Use Engine v3 as Primary Price
+            </label>
             <div className="flex justify-between  gap-5 items-center p-4 mb-1 bg-[#1976d2] cursor-pointer text-white rounded">
-                <h3 className="text-xl font-medium">Total Price: </h3>
+                <h3 className="text-xl font-medium">Total Price {useEngineV3Primary && engineV3Price !== null ? '(Engine v3)' : ''}: </h3>
                 <span className="text-lg font-bold">{formatCurrency(totalPrice || 0)}</span>
             </div>
             </div>
-            <PricingV3AdviceWidget />
+            <PricingV3AdviceWidget
+                isMovingLiftSelected={isMovingLiftSelected}
+                onEngineV3Calculated={(calcData) => {
+                    if (calcData && typeof calcData.fixed_price_shown === 'number') {
+                        setEngineV3Price(calcData.fixed_price_shown);
+                    }
+                }}
+            />
             <RelocationCalculation
                 totalSum={totalSum}
                 priceAgreement={priceAgreement}

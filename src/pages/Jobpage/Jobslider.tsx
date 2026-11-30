@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useState, useRef, useMemo } from 'react';
 import { UserContext } from '../../UserContext';
+import PricingV3BasisCard from '../../components/PricingV3BasisCard';
 import { toast } from 'react-toastify';
 import {
   IconButton,
@@ -715,6 +716,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       {/* Tab Panels */}
       {tabIndex === 0 && (
         <div className="space-y-6">
+          <PricingV3BasisCard calculationBasis={(job as any)?.calculationBasis} />
           {/* Action Buttons Bar */}
           <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-boxdark p-4 rounded-2xl border border-slate-200/80 dark:border-strokedark shadow-xs">
             <button

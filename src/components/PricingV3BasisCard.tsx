@@ -1,0 +1,132 @@
+import React, { useState, useContext } from 'react';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { apiPath } from '../../apiPath';
+import { UserContext } from '../UserContext';
+import { MdAutoAwesome, MdWarning, MdCheckCircle, MdCancel } from 'react-icons/md';
+
+interface PricingV3BasisCardProps {
+  quoteId?: string;
+  calculationBasis?: any;
+  marginApproval?: any;
+  onApprovalUpdated?: (updatedApproval: any) => void;
+}
+
+const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
+  quoteId,
+  calculationBasis,
+  marginApproval,
+  onApprovalUpdated,
+}) => {
+  const { userData, isAdmin }: any = useContext(UserContext) || {};
+  const [loading, setLoading] = useState(false);
+  const [localApproval, setLocalApproval] = useState<any>(marginApproval);
+
+  const activeApproval = localApproval || marginApproval;
+  const canApprove = Boolean(isAdmin || userData?.role === 'Admin');
+
+  if (!calculationBasis && !activeApproval?.required) return null;
+
+  const handleDecision = async (decision: 'APPROVE' | 'REJECT') => {
+    if (!quoteId) return;
+    setLoading(true);
+    try {
+      const res = await axios.post(`${apiPath}/api/pricing-v3/quotes/${quoteId}/approve-margin`, {
+        decision,
+      });
+      if (res.data?.marginApproval) {
+        setLocalApproval(res.data.marginApproval);
+        onApprovalUpdated?.(res.data.marginApproval);
+        toast.success(`Quote margin ${decision === 'APPROVE' ? 'approved' : 'rejected'}.`);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to update margin approval');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="my-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 shadow-sm">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <MdAutoAwesome className="text-lg text-indigo-600" />
+          <h4 className="text-sm font-bold text-gray-900">Pricing Engine v3 — Calculation Basis</h4>
+        </div>
+        {calculationBasis?.vatTreatment && (
+          <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+            VAT: {String(calculationBasis.vatTreatment).toUpperCase()} ({Math.round((calculationBasis.vatRate || 0) * 100)}%)
+          </span>
+        )}
+      </div>
+
+      {calculationBasis && (
+        <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+          <div className="rounded bg-white p-2.5 border border-gray-100">
+            <div className="text-gray-500">Fixed Price</div>
+            <div className="font-bold text-gray-900">€{calculationBasis.fixedPriceShown}</div>
+          </div>
+          <div className="rounded bg-white p-2.5 border border-gray-100">
+            <div className="text-gray-500">Cost Price (Ex VAT)</div>
+            <div className="font-bold text-gray-900">€{calculationBasis.costPriceExclVat}</div>
+          </div>
+          <div className="rounded bg-white p-2.5 border border-gray-100">
+            <div className="text-gray-500">Crew &amp; Truck</div>
+            <div className="font-bold text-gray-900">
+              {calculationBasis.crew} crew • {calculationBasis.trucks}× {calculationBasis.truck}
+            </div>
+          </div>
+          <div className="rounded bg-white p-2.5 border border-gray-100">
+            <div className="text-gray-500">Duration</div>
+            <div className="font-bold text-gray-900">
+              {calculationBasis.days}d {calculationBasis.nights > 0 ? `/ ${calculationBasis.nights}n` : ''}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeApproval && activeApproval.required && (
+        <div className="mt-3 flex flex-col justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:flex-row sm:items-center">
+          <div className="text-xs text-amber-900">
+            <strong>Low Margin Approval ({activeApproval.status}):</strong> Achieved margin{' '}
+            <strong>{activeApproval.achievedMarginPercent}%</strong> is below threshold{' '}
+            <strong>{activeApproval.thresholdPercent}%</strong>.
+          </div>
+          {canApprove && activeApproval.status === 'PENDING' && quoteId && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleDecision('APPROVE')}
+                className="inline-flex items-center gap-1 rounded bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+              >
+                <MdCheckCircle /> Approve
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleDecision('REJECT')}
+                className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                <MdCancel /> Reject
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {Array.isArray(calculationBasis?.warnings) && calculationBasis.warnings.length > 0 && (
+        <div className="mt-2.5 space-y-1">
+          {calculationBasis.warnings.map((w: string, i: number) => (
+            <div key={i} className="flex items-start gap-1.5 text-xs text-amber-800">
+              <MdWarning className="mt-0.5 shrink-0 text-amber-600" />
+              <span>{w}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default PricingV3BasisCard;

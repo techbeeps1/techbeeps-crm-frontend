@@ -8,12 +8,16 @@ interface PricingV3AdviceWidgetProps {
   volumeM3?: number;
   routeMinutes?: number;
   routeKm?: number;
+  isMovingLiftSelected?: boolean;
+  onEngineV3Calculated?: (calcData: any) => void;
 }
 
 const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
   volumeM3,
   routeMinutes,
   routeKm,
+  isMovingLiftSelected,
+  onEngineV3Calculated,
 }) => {
   const { watch, setValue } = useFormContext() as any;
 
@@ -24,6 +28,29 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
   const formRouteMin = Number(watch('travelTime') || routeMinutes || 45);
   const formRouteKm = Number(watch('distance') || routeKm || 30);
   const formProfile = String(watch('customerType') === 'business' ? 'zak' : 'part');
+
+  const loadFloor = Number(watch('loadingFloor') || watch('fromAddress.floor') || 0);
+  const loadLift = Boolean(watch('loadingLift') || watch('fromAddress.elevator'));
+  const loadLoop = Number(watch('loadingWalkingDistance') || watch('fromAddress.walkingDistance') || 0);
+  const loadParkeer = Boolean(watch('loadingParking') || watch('fromAddress.parking'));
+  const loadSmal = Boolean(watch('loadingNarrow') || watch('fromAddress.narrow'));
+
+  const unloadFloor = Number(watch('unloadingFloor') || watch('toAddress.floor') || 0);
+  const unloadLift = Boolean(watch('unloadingLift') || watch('toAddress.elevator'));
+  const unloadLoop = Number(watch('unloadingWalkingDistance') || watch('toAddress.walkingDistance') || 0);
+  const unloadParkeer = Boolean(watch('unloadingParking') || watch('toAddress.parking'));
+  const unloadSmal = Boolean(watch('unloadingNarrow') || watch('toAddress.narrow'));
+
+  const packBoxes = Number(watch('packing.quantity') || 0);
+  const unpackBoxes = Number(watch('unpacking.quantity') || 0);
+  const liftHours = Number(watch('movingLift.quantity') || 2);
+  const liftEnabled = Boolean(isMovingLiftSelected || watch('lift_inzet'));
+  const insuredVal = Number(watch('insurance.amount') || 0);
+  const certEnabled = Boolean(Number(watch('certificate.quantity') || 0) > 0);
+  const timingType = String(watch('timingType') || 'doordeweeks');
+  const isRush = Boolean(watch('isRush'));
+  const landVan = String(watch('originCountryType') || 'nl');
+  const landNaar = String(watch('destinationCountryType') || 'nl');
 
   const [calcData, setCalcData] = useState<any>(null);
   const [adviceData, setAdviceData] = useState<any>(null);
@@ -46,6 +73,30 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         wagens: Math.max(1, Math.round(formTrucksCount)),
         route_min: Math.max(0, formRouteMin),
         route_km: Math.max(0, formRouteKm),
+        laad: {
+          trap: loadFloor,
+          lift: loadLift ? 'inpandig' : 'geen',
+          loop: loadLoop,
+          parkeer: loadParkeer,
+          smal: loadSmal,
+        },
+        los: {
+          trap: unloadFloor,
+          lift: unloadLift ? 'inpandig' : 'geen',
+          loop: unloadLoop,
+          parkeer: unloadParkeer,
+          smal: unloadSmal,
+        },
+        inpak: packBoxes,
+        uitpak: unpackBoxes,
+        lift_inzet: liftEnabled,
+        lift_uren: liftEnabled ? Math.max(1, liftHours) : 0,
+        verz_waarde: insuredVal,
+        certificaat: certEnabled,
+        tijdstip: timingType,
+        spoed: isRush,
+        land_van: landVan,
+        land_naar: landNaar,
         profiel: formProfile,
         taxatie: 'video',
       };
@@ -58,6 +109,7 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         if (calcRes.data?.calculation) {
           setCalcData(calcRes.data.calculation);
           setValue('pricingJob', jobPayload, { shouldDirty: false });
+          onEngineV3Calculated?.(calcRes.data.calculation);
         }
         if (advRes.data?.advice) {
           setAdviceData(advRes.data.advice);
@@ -72,7 +124,12 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
     return () => {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
-  }, [formVolume, formCrew, formTruck, formTrucksCount, formRouteMin, formRouteKm, formProfile]);
+  }, [
+    formVolume, formCrew, formTruck, formTrucksCount, formRouteMin, formRouteKm, formProfile,
+    loadFloor, loadLift, loadLoop, loadParkeer, loadSmal,
+    unloadFloor, unloadLift, unloadLoop, unloadParkeer, unloadSmal,
+    packBoxes, unpackBoxes, liftEnabled, liftHours, insuredVal, certEnabled, timingType, isRush, landVan, landNaar,
+  ]);
 
   const handleApplyRecommended = () => {
     if (!adviceData) return;

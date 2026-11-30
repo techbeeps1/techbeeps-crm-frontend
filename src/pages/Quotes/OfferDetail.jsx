@@ -14,6 +14,7 @@ import QuotesActivity from './QuotesActivity';
 import Loader from '../../common/Loader';
 import TaskPage from '../Taskcomponent/TaskPage';
 import JobDetailPage from '../Jobpage/JobDetailPage';
+import PricingV3BasisCard from '../../components/PricingV3BasisCard';
 
 const OfferDetail = () => {
   const [activeTabKey, setActiveTabKey] = useState('proposal');
@@ -160,7 +161,15 @@ const OfferDetail = () => {
       {/* Main Content Area */}
       <div className="p-3 sm:p-6 max-w-7xl mx-auto">
         {activeTabKey === 'proposal' && (
-          <Offer fetchInvoice={fetchInvoice} data={data} notes={notes} />
+          <>
+            <PricingV3BasisCard
+              quoteId={data?._id}
+              calculationBasis={data?.calculationBasis}
+              marginApproval={data?.marginApproval}
+              onApprovalUpdated={() => fetchInvoice()}
+            />
+            <Offer fetchInvoice={fetchInvoice} data={data} notes={notes} />
+          </>
         )}
         
         {activeTabKey === 'activity' && (
