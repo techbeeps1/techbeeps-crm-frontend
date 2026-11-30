@@ -13,6 +13,7 @@ import { resolveRatePrecedence } from "../../../utils/ratePrecedenceUtil";
 import { convertToTimeFormat } from "../../../utils/timeUtil";
 import { calculateLiftService, resolvePropertySurcharge } from "../../../utils/labourCalculator";
 import { buildRouteCacheKey, calculateHaversineFallback, RouteCalculationResult } from "../../../utils/routeCalculator";
+import PricingV3AdviceWidget from "../components/PricingV3AdviceWidget";
 
 
 const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packageData }) => {
@@ -595,6 +596,7 @@ useEffect(() => {
                 <span className="text-lg font-bold">{formatCurrency(totalPrice || 0)}</span>
             </div>
             </div>
+            <PricingV3AdviceWidget />
             <RelocationCalculation
                 totalSum={totalSum}
                 priceAgreement={priceAgreement}

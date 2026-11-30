@@ -1,0 +1,478 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { apiPath } from '../../../../apiPath';
+import {
+  MdOutlineTune,
+  MdSave,
+  MdContentCopy,
+  MdPlayArrow,
+  MdCheckCircle,
+  MdExpandMore,
+  MdExpandLess,
+  MdClose,
+  MdCompareArrows,
+} from 'react-icons/md';
+
+interface FieldDef {
+  key: string;
+  label: string;
+  type: 'number' | 'boolean' | 'select' | 'string';
+  unit?: string;
+  min?: number;
+  max?: number;
+  options?: string[];
+}
+
+interface GroupDef {
+  key: string;
+  group: number;
+  label: string;
+  description: string;
+  isArray?: boolean;
+  fields?: FieldDef[];
+}
+
+interface VersionSummary {
+  _id?: string;
+  version: number;
+  name: string;
+  description?: string;
+  startDate?: string;
+  isActive: boolean;
+}
+
+interface SimulationRow {
+  id: string;
+  label: string;
+  activeFixedPrice: number;
+  draftFixedPrice: number;
+  delta: number;
+  deltaPercent: number;
+  activeCost: number;
+  draftCost: number;
+  activeMarginPercent: number;
+  draftMarginPercent: number;
+}
+
+const PricingSettingsPage: React.FC = () => {
+  const [definitions, setDefinitions] = useState<GroupDef[]>([]);
+  const [versions, setVersions] = useState<VersionSummary[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<number>(3);
+  const [settingsData, setSettingsData] = useState<Record<string, any>>({});
+  const [isActiveVersion, setIsActiveVersion] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [openGroup, setOpenGroup] = useState<string>('arbeid');
+  const [simulating, setSimulating] = useState<boolean>(false);
+  const [simulationResults, setSimulationResults] = useState<SimulationRow[] | null>(null);
+
+  const fetchInitial = async () => {
+    setLoading(true);
+    try {
+      const [defRes, verRes, activeRes] = await Promise.all([
+        axios.get(`${apiPath}/api/pricing-v3/definitions`),
+        axios.get(`${apiPath}/api/pricing-v3/settings/versions`),
+        axios.get(`${apiPath}/api/pricing-v3/settings`),
+      ]);
+      if (defRes.data?.definitions) setDefinitions(defRes.data.definitions);
+      if (verRes.data?.versions) setVersions(verRes.data.versions);
+      if (activeRes.data?.settings) {
+        setSettingsData(activeRes.data.settings);
+        setSelectedVersion(activeRes.data.version || 3);
+        setIsActiveVersion(Boolean(activeRes.data.isActive));
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to load Pricing Engine v3 settings');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInitial();
+  }, []);
+
+  const handleSelectVersion = async (vNum: number) => {
+    setSelectedVersion(vNum);
+    try {
+      const res = await axios.get(`${apiPath}/api/pricing-v3/settings/version/${vNum}`);
+      if (res.data?.version) {
+        setSettingsData(res.data.version.settings || {});
+        setIsActiveVersion(Boolean(res.data.version.isActive));
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || `Failed to load version ${vNum}`);
+    }
+  };
+
+  const handleFieldChange = (groupKey: string, fieldKey: string, value: any) => {
+    setSettingsData((prev) => ({
+      ...prev,
+      [groupKey]: {
+        ...(prev[groupKey] || {}),
+        [fieldKey]: value,
+      },
+    }));
+  };
+
+  const handleArrayItemChange = (groupKey: string, idx: number, fieldKey: string, value: any) => {
+    setSettingsData((prev) => {
+      const arr = Array.isArray(prev[groupKey]) ? [...prev[groupKey]] : [];
+      arr[idx] = { ...arr[idx], [fieldKey]: value };
+      return { ...prev, [groupKey]: arr };
+    });
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await axios.put(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}`, {
+        settings: settingsData,
+      });
+      toast.success(`Pricing version v${selectedVersion} saved successfully!`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to save pricing settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCloneDraft = async () => {
+    const maxVer = versions.reduce((acc, v) => Math.max(acc, v.version), 3);
+    const nextVer = maxVer + 1;
+    try {
+      await axios.post(`${apiPath}/api/pricing-v3/settings`, {
+        version: nextVer,
+        name: `Draft v${nextVer} (Cloned from v${selectedVersion})`,
+        cloneFromVersion: selectedVersion,
+        settings: settingsData,
+        isActive: false,
+      });
+      toast.success(`Created new draft version v${nextVer}`);
+      const verRes = await axios.get(`${apiPath}/api/pricing-v3/settings/versions`);
+      if (verRes.data?.versions) setVersions(verRes.data.versions);
+      await handleSelectVersion(nextVer);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to clone draft version');
+    }
+  };
+
+  const handleSimulate = async () => {
+    setSimulating(true);
+    try {
+      const res = await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/simulate`, {
+        settingsOverrides: settingsData,
+      });
+      if (res.data?.simulations) {
+        setSimulationResults(res.data.simulations);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Simulation failed');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleActivate = async () => {
+    try {
+      await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/activate`);
+      toast.success(`Version v${selectedVersion} is now LIVE / Active!`);
+      setIsActiveVersion(true);
+      const verRes = await axios.get(`${apiPath}/api/pricing-v3/settings/versions`);
+      if (verRes.data?.versions) setVersions(verRes.data.versions);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to activate version');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-gray-500">
+        Loading Pricing Engine v3 (22 Setting Groups)...
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      {/* Header & Version Controls */}
+      <div className="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <MdOutlineTune className="text-2xl text-primary" />
+            <h1 className="text-xl font-bold text-black dark:text-white">
+              Prices &amp; Calculation Rules (Engine v3)
+            </h1>
+            {isActiveVersion ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">
+                <MdCheckCircle /> ACTIVE
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                DRAFT
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure all 22 calculation groups without hardcoded values. Test changes using Simulation before publishing.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedVersion}
+            onChange={(e) => handleSelectVersion(Number(e.target.value))}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 dark:border-strokedark dark:bg-meta-4 dark:text-white"
+          >
+            {versions.length === 0 && <option value={3}>v3 (Active)</option>}
+            {versions.map((v) => (
+              <option key={v.version} value={v.version}>
+                v{v.version} — {v.name} {v.isActive ? '(Active)' : '(Draft)'}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={handleCloneDraft}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <MdContentCopy /> Clone Draft
+          </button>
+
+          <button
+            onClick={handleSimulate}
+            disabled={simulating}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <MdPlayArrow /> {simulating ? 'Simulating...' : 'Simulate'}
+          </button>
+
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-opacity-90 disabled:opacity-50"
+          >
+            <MdSave /> {saving ? 'Saving...' : 'Save'}
+          </button>
+
+          {!isActiveVersion && (
+            <button
+              onClick={handleActivate}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-green-700"
+            >
+              <MdCheckCircle /> Publish Live
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 22 Groups Accordion */}
+      <div className="space-y-3">
+        {definitions.map((def) => {
+          const isOpen = openGroup === def.key;
+          const groupVal = settingsData[def.key];
+
+          return (
+            <div
+              key={def.key}
+              className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-strokedark dark:bg-boxdark"
+            >
+              <button
+                type="button"
+                onClick={() => setOpenGroup(isOpen ? '' : def.key)}
+                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-gray-50 dark:hover:bg-meta-4"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                      {def.group}
+                    </span>
+                    <span className="font-semibold text-black dark:text-white">{def.label}</span>
+                    <span className="text-xs text-gray-400">({def.key})</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">{def.description}</p>
+                </div>
+                {isOpen ? <MdExpandLess className="text-xl text-gray-500" /> : <MdExpandMore className="text-xl text-gray-500" />}
+              </button>
+
+              {isOpen && (
+                <div className="border-t border-gray-100 p-5 dark:border-strokedark">
+                  {def.isArray && Array.isArray(groupVal) ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                            {groupVal.length > 0 &&
+                              Object.keys(groupVal[0]).map((colKey) => (
+                                <th key={colKey} className="px-3 py-2">
+                                  {colKey}
+                                </th>
+                              ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {groupVal.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              {Object.keys(item).map((colKey) => (
+                                <td key={colKey} className="px-3 py-2">
+                                  {typeof item[colKey] === 'boolean' ? (
+                                    <input
+                                      type="checkbox"
+                                      checked={item[colKey]}
+                                      onChange={(e) => handleArrayItemChange(def.key, idx, colKey, e.target.checked)}
+                                      className="h-4 w-4 accent-primary"
+                                    />
+                                  ) : typeof item[colKey] === 'number' ? (
+                                    <input
+                                      type="number"
+                                      step="any"
+                                      value={item[colKey]}
+                                      onChange={(e) => handleArrayItemChange(def.key, idx, colKey, Number(e.target.value))}
+                                      className="w-24 rounded border border-gray-300 px-2 py-1 text-sm"
+                                    />
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={item[colKey] ?? ''}
+                                      onChange={(e) => handleArrayItemChange(def.key, idx, colKey, e.target.value)}
+                                      className="w-32 rounded border border-gray-300 px-2 py-1 text-sm"
+                                    />
+                                  )}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {(def.fields || []).map((field) => {
+                        const val = groupVal ? groupVal[field.key] : '';
+                        return (
+                          <div key={field.key} className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                              {field.label} {field.unit ? `(${field.unit})` : ''}
+                            </label>
+                            {field.type === 'boolean' ? (
+                              <label className="inline-flex cursor-pointer items-center gap-2 pt-1">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(val)}
+                                  onChange={(e) => handleFieldChange(def.key, field.key, e.target.checked)}
+                                  className="h-4 w-4 accent-primary"
+                                />
+                                <span className="text-sm text-gray-700 dark:text-gray-200">
+                                  {val ? 'Enabled' : 'Disabled'}
+                                </span>
+                              </label>
+                            ) : field.type === 'select' ? (
+                              <select
+                                value={val ?? ''}
+                                onChange={(e) => handleFieldChange(def.key, field.key, e.target.value)}
+                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-strokedark dark:bg-meta-4"
+                              >
+                                {(field.options || []).map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={field.type === 'number' ? 'number' : 'text'}
+                                step="any"
+                                min={field.min}
+                                max={field.max}
+                                value={val ?? ''}
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    def.key,
+                                    field.key,
+                                    field.type === 'number' ? Number(e.target.value) : e.target.value
+                                  )
+                                }
+                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-strokedark dark:bg-meta-4"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Simulation Comparison Modal */}
+      {simulationResults && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-4xl rounded-xl bg-white p-6 shadow-xl dark:bg-boxdark">
+            <div className="mb-4 flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2">
+                <MdCompareArrows className="text-2xl text-indigo-600" />
+                <h2 className="text-lg font-bold text-black dark:text-white">
+                  Draft Simulation Impact (v{selectedVersion} vs Active)
+                </h2>
+              </div>
+              <button
+                onClick={() => setSimulationResults(null)}
+                className="rounded-lg p-1 text-gray-500 hover:bg-gray-100"
+              >
+                <MdClose className="text-xl" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs uppercase text-gray-500">
+                    <th className="py-2 pr-4">Scenario</th>
+                    <th className="py-2 pr-4">Active Price</th>
+                    <th className="py-2 pr-4">Draft Price</th>
+                    <th className="py-2 pr-4">Delta</th>
+                    <th className="py-2 pr-4">Active Margin</th>
+                    <th className="py-2">Draft Margin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {simulationResults.map((row) => (
+                    <tr key={row.id}>
+                      <td className="py-2.5 pr-4 font-medium">{row.label}</td>
+                      <td className="py-2.5 pr-4">€{row.activeFixedPrice}</td>
+                      <td className="py-2.5 pr-4 font-semibold">€{row.draftFixedPrice}</td>
+                      <td
+                        className={`py-2.5 pr-4 font-semibold ${
+                          row.delta > 0 ? 'text-green-600' : row.delta < 0 ? 'text-red-600' : 'text-gray-500'
+                        }`}
+                      >
+                        {row.delta > 0 ? `+€${row.delta}` : `€${row.delta}`} ({row.deltaPercent}%)
+                      </td>
+                      <td className="py-2.5 pr-4">{row.activeMarginPercent}%</td>
+                      <td className="py-2.5">{row.draftMarginPercent}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => setSimulationResults(null)}
+                className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default PricingSettingsPage;

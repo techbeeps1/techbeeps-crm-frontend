@@ -25,6 +25,7 @@ import DataComponent from '../pages/DynamicData/DataComponent.js';
 const Calendar = lazy(() => import('../pages/Calendar'));
 import Profile from '../pages/Profile';
 import Settings from '../pages/Settings';
+import PricingSettingsPage from '../pages/Admin/PricingSettings/PricingSettingsPage';
 import Services from '../pages/Admin/Services.js';
 import ResourcesPage from '../pages/Resources/ResourcesPage.js';
 import LeadsPage from '../pages/LeadsPage.js';
@@ -203,6 +204,12 @@ const coreRoutes = [
     title: 'Settings',
     access: 'Settings',
     component: Settings,
+  },
+  {
+    path: '/settings/pricing-rules',
+    title: 'Pricing Rules (v3)',
+    access: 'Settings',
+    component: PricingSettingsPage,
   },
   {
     path: '/settings/services',

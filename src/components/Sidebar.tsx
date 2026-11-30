@@ -287,6 +287,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
           icon: <Settings />,
         },
         {
+          label: 'Pricing Rules (v3)',
+          path: '/settings/pricing-rules',
+          access: 'Settings',
+          icon: <AttachMoney />,
+        },
+        {
           label: 'Features',
           path: '/data',
           access: 'Features',
