@@ -62,12 +62,15 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
     }
   });
   const [ws, setWs] = useState<WebSocket | null>(null);
+  const [wsToken, setWsToken] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<Array<{ userId: string; username: string }>>([]);
 
-  const token = localStorage.getItem('token');
-  if (token) {
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  }
+  // Clean up any legacy token left in localStorage (X-02)
+  useEffect(() => {
+    try {
+      localStorage.removeItem('token');
+    } catch {}
+  }, []);
 
   const isAdmin =
     role === 'Admin' ||
@@ -90,15 +93,15 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
   };
 
   const fetchProfile = async () => {
-    const currentToken = localStorage.getItem('token');
-    if (!currentToken) return;
-
     try {
-      const response = await axios.get(`${apiPath}/user/profile`, {
-        headers: { Authorization: `Bearer ${currentToken}` }
+      const response = await axios.get(`${apiPath}/user/session`, {
+        withCredentials: true,
       });
-      if (response.status === 200 && response.data) {
-        const user = response.data.user || response.data;
+      if (response.status === 200 && response.data?.authenticated) {
+        const user = response.data.user;
+        if (response.data.wsToken) {
+          setWsToken(response.data.wsToken);
+        }
         if (user && (user._id || user.id || user.userId || user.email || user.username)) {
           const uid = user.userId || user.id || user._id;
           const uname = user.username || user.name;
@@ -128,15 +131,27 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
         }
       } catch (e) {}
     } catch (error: any) {
-      console.error('Failed to fetch CRM user profile:', error?.message);
       if (error.response?.status === 401) {
-        logout();
+        setUsername(null);
+        setId(null);
+        setRole(null);
+        setUserData(null);
+        setWsToken(null);
+        try { localStorage.removeItem('user'); } catch {}
+        const p = typeof window !== 'undefined' ? window.location.pathname : '';
+        const isPublicRoute = p === '/login' || p.startsWith('/quotes/accept') || p === '/thankyou';
+        if (!isPublicRoute) {
+          logout();
+        }
+      } else {
+        console.error('Failed to fetch CRM user profile:', error?.message);
       }
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     try {
+      await axios.post(`${apiPath}/user/logout`, {}, { withCredentials: true }).catch(() => {});
       // 1. Immediately terminate active WebSocket connection
       if (ws) {
         try {
@@ -173,13 +188,15 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
     } catch (e) {
       console.error('Error during logout cache wipe:', e);
     } finally {
-      // 5. Navigate with replace to prevent browser Back button from loading stale pages
-      window.location.replace('/login');
+      // 5. Navigate with replace only if not already on /login (prevents reload loop)
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.replace('/login');
+      }
     }
   };
 
-  const connectToWs = () => {
-    const currentToken = localStorage.getItem('token') || token;
+  const connectToWs = (tokenOverride?: string) => {
+    const currentToken = tokenOverride || wsToken;
     if (!currentToken) return;
     try {
       if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -207,8 +224,8 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
         console.log('WebSocket closed:', event.reason);
         setWs(null);
         setTimeout(() => {
-          if (localStorage.getItem('token')) {
-            connectToWs();
+          if (wsToken) {
+            connectToWs(wsToken);
           }
         }, 2000);
       };
@@ -221,21 +238,22 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
   };
 
   useEffect(() => {
-    if (token) {
+    const p = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (p !== '/login' && !p.startsWith('/quotes/accept') && p !== '/thankyou') {
       fetchProfile();
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    if (token) {
-      connectToWs();
+    if (wsToken) {
+      connectToWs(wsToken);
     }
     return () => {
       if (ws) {
         ws.close();
       }
     };
-  }, [token]);
+  }, [wsToken]);
 
   return (
     <UserContext.Provider

@@ -37,6 +37,71 @@ const Profile: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [countryList, setCountryList] = useState<any[]>([]);
+  const [twoFactorSetupData, setTwoFactorSetupData] = useState<{ qrDataUrl: string; manualKey: string } | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState<string>('');
+  const [twoFactorDisableOpen, setTwoFactorDisableOpen] = useState<boolean>(false);
+  const [twoFactorDisableConfirmOpen, setTwoFactorDisableConfirmOpen] = useState<boolean>(false);
+  const [twoFactorPassword, setTwoFactorPassword] = useState<string>('');
+  const [twoFactorBusy, setTwoFactorBusy] = useState<boolean>(false);
+
+  const handleStartTwoFactorSetup = async () => {
+    setTwoFactorBusy(true);
+    try {
+      const res = await axios.post(`${apiPath}/user/2fa/setup`, {}, { withCredentials: true });
+      setTwoFactorSetupData(res.data);
+      setTwoFactorCode('');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.msg || 'Failed to start 2FA setup');
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const handleVerifyTwoFactorSetup = async () => {
+    if (!/^\d{6}$/.test(twoFactorCode.trim())) {
+      toast.error('Please enter the 6-digit code from your Authenticator app');
+      return;
+    }
+    setTwoFactorBusy(true);
+    try {
+      await axios.post(
+        `${apiPath}/user/2fa/verify-setup`,
+        { code: twoFactorCode.trim() },
+        { withCredentials: true }
+      );
+      toast.success('Two-Factor Authentication enabled!');
+      setTwoFactorSetupData(null);
+      setTwoFactorCode('');
+      await fetchProfile();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.msg || 'Invalid 6-digit code');
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const handleDisableTwoFactor = async () => {
+    if (!/^\d{6}$/.test(twoFactorCode.trim())) {
+      toast.error('Enter the 6-digit Authenticator code');
+      return;
+    }
+    setTwoFactorBusy(true);
+    try {
+      await axios.post(
+        `${apiPath}/user/2fa/disable`,
+        { code: twoFactorCode.trim() },
+        { withCredentials: true }
+      );
+      toast.success('Two-Factor Authentication disabled');
+      setTwoFactorDisableOpen(false);
+      setTwoFactorCode('');
+      await fetchProfile();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.msg || 'Failed to disable 2FA');
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
 
   // Fetch latest profile and country directory on mount
   useEffect(() => {
@@ -579,6 +644,177 @@ const Profile: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* 2B. Two-Factor Authentication (Authenticator App) */}
+      <div className="bg-white dark:bg-boxdark rounded-3xl border border-stroke dark:border-strokedark p-6 sm:p-7 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xl shrink-0">
+              <MdLockOutline />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-black dark:text-white">
+                  Two-Factor Authentication (Authenticator App)
+                </h3>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    userData?.twoFactorEnabled
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {userData?.twoFactorEnabled ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+              <p className="text-xs text-body dark:text-bodydark mt-0.5">
+                Use your Authenticator app for an extra layer of sign-in security.
+              </p>
+            </div>
+          </div>
+
+          {!userData?.twoFactorEnabled && !twoFactorSetupData && (
+            <button
+              type="button"
+              disabled={twoFactorBusy}
+              onClick={handleStartTwoFactorSetup}
+              className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {twoFactorBusy ? 'Loading...' : 'Enable 2FA'}
+            </button>
+          )}
+
+          {userData?.twoFactorEnabled && !twoFactorDisableOpen && (
+            <button
+              type="button"
+              onClick={() => setTwoFactorDisableConfirmOpen(true)}
+              className="px-4 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Disable 2FA
+            </button>
+          )}
+        </div>
+
+        {twoFactorSetupData && (
+          <div className="pt-4 border-t border-stroke dark:border-strokedark grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <div className="flex flex-col items-center p-4 rounded-2xl bg-slate-50 dark:bg-meta-4/20 border border-stroke dark:border-strokedark space-y-2">
+              <img src={twoFactorSetupData.qrDataUrl} alt="2FA QR Code" className="w-44 h-44 rounded-lg bg-white p-2" />
+              <p className="text-[11px] text-slate-500 text-center">
+                Manual key: <code className="font-mono font-bold text-slate-700 dark:text-slate-200">{twoFactorSetupData.manualKey}</code>
+              </p>
+            </div>
+            <div className="space-y-3">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                1. Scan this QR code with your Authenticator app.<br />
+                2. Enter the 6-digit code shown in the app to activate 2FA:
+              </p>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="w-full max-w-xs px-4 py-2.5 rounded-xl border border-stroke dark:border-strokedark bg-white dark:bg-form-input text-sm font-mono tracking-widest"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={twoFactorBusy}
+                  onClick={handleVerifyTwoFactorSetup}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                >
+                  {twoFactorBusy ? 'Verifying...' : 'Confirm & Enable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTwoFactorSetupData(null)}
+                  className="px-4 py-2 rounded-xl border border-stroke dark:border-strokedark text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {twoFactorDisableOpen && (
+          <div className="pt-4 border-t border-stroke dark:border-strokedark space-y-3 max-w-md">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Enter the 6-digit Authenticator code to disable 2FA:
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="6-digit code"
+              className="w-full px-4 py-2 rounded-xl border border-stroke dark:border-strokedark bg-white dark:bg-form-input text-xs font-mono tracking-widest"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={twoFactorBusy}
+                onClick={handleDisableTwoFactor}
+                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer disabled:opacity-50"
+              >
+                {twoFactorBusy ? 'Disabling...' : 'Confirm Disable'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTwoFactorDisableOpen(false)}
+                className="px-4 py-2 rounded-xl border border-stroke dark:border-strokedark text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 2FA Disable Confirmation Dialog */}
+      <Dialog
+        open={twoFactorDisableConfirmOpen}
+        onClose={() => setTwoFactorDisableConfirmOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          className:
+            'rounded-2xl bg-white dark:bg-boxdark border border-stroke dark:border-strokedark shadow-xl p-6',
+        }}
+      >
+        <div className="space-y-4">
+          <h3 className="text-base font-bold text-black dark:text-white">
+            Disable Two-Factor Authentication?
+          </h3>
+          <p className="text-xs text-body dark:text-bodydark leading-relaxed">
+            Disabling 2FA removes the extra Authenticator app verification step when signing in. Are you sure you want to continue?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setTwoFactorDisableConfirmOpen(false)}
+              className="px-4 py-2 rounded-xl border border-stroke dark:border-strokedark text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Keep 2FA Enabled
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTwoFactorDisableConfirmOpen(false);
+                setTwoFactorDisableOpen(true);
+                setTwoFactorCode('');
+                setTwoFactorPassword('');
+              }}
+              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+            >
+              Yes, Continue
+            </button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* 3. Clean & Consistent Edit Profile Modal Dialog */}
       <Dialog

@@ -3,6 +3,7 @@ import { Modal } from '@mui/material';
 import { useForm, Controller } from 'react-hook-form';
 import { apiPath } from '../../apiPath';
 import axios from 'axios';
+import { validatePassword } from '../utils/passwordPolicy';
 import { toast } from 'react-toastify';
 import Loader from '../common/Loader';
 import { EmailContext } from '../EmailProvider/EmailContext';
@@ -149,12 +150,9 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
       notifyError('Country is required');
       return;
     }
-    if (!data.password || data.password.trim() === '') {
-      notifyError('Password is required');
-      return;
-    }
-    if (data.password.trim().length < 6 || data.password.trim().length > 20) {
-      notifyError('Password must be between 6 and 20 characters');
+    const pwErr = validatePassword(data.password || '');
+    if (pwErr) {
+      notifyError(pwErr);
       return;
     }
 

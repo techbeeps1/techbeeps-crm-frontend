@@ -221,13 +221,26 @@ export default function DamageClaimsPage() {
     }
   };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    const token = localStorage.getItem('token');
-    const url = `${apiPath}/api/damage-claims/export/csv${
-      token ? `?token=${token}` : ''
-    }`;
-    window.open(url, '_blank');
+  // Export CSV (via authenticated axios blob download, no ?token= in URL)
+  const handleExportCSV = async () => {
+    try {
+      const res = await axios.get(`${apiPath}/api/damage-claims/export/csv`, {
+        responseType: 'blob',
+        withCredentials: true,
+      });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', `damage-claims-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Error exporting CSV:', err);
+      toast.error(err?.response?.data?.message || 'Failed to export CSV');
+    }
   };
 
   if (error && (!claims || claims.length === 0)) {

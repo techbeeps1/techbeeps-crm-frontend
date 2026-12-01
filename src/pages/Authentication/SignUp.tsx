@@ -3,6 +3,7 @@ import { useForm, SubmitHandler } from 'react-hook-form';
 import { useState } from 'react';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
+import { validatePassword } from '../../utils/passwordPolicy';
 import { toast } from 'react-toastify';
 
 interface SignUpFormInputs {
@@ -50,7 +51,10 @@ const SignUp: React.FC<SignUpProps> = ({ signup, setsignup }) => {
         },
       });
       if (response.status === 201) {
-        localStorage.setItem('token', response.data.token);
+        localStorage.removeItem('token');
+        if (response.data?.user) {
+          localStorage.setItem('user', JSON.stringify(response.data.user));
+        }
         window.location.href = '/';
         setShowOtpPopup(false);
       }
@@ -104,8 +108,9 @@ const SignUp: React.FC<SignUpProps> = ({ signup, setsignup }) => {
       notifyError('Email must be less than 55 characters long');
       return;
     }
-    if (data.password.length < 6 || data.password.length > 12) {
-      notifyError('Password must be between 6 and 12 characters long');
+    const pwErr = validatePassword(data.password);
+    if (pwErr) {
+      notifyError(pwErr);
       return;
     }
     try {

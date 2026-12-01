@@ -3,6 +3,7 @@ import { useForm, SubmitHandler } from 'react-hook-form';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { validatePassword } from '../../utils/passwordPolicy';
 import { resolveLogoUrl, fetchCompanyLogo } from '../../utils/logoUtil';
 import {
   MdEmail,
@@ -110,8 +111,9 @@ const ResetPassword: React.FC<ResetPasswordProps> = ({ handler }) => {
       return;
     }
 
-    if (data.new_password.length < 6 || data.new_password.length > 30) {
-      toast.error('Password must be between 6 and 30 characters long');
+    const pwErr = validatePassword(data.new_password);
+    if (pwErr) {
+      toast.error(pwErr);
       return;
     }
 

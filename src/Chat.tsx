@@ -42,8 +42,6 @@ interface MessagesPerUser {
 
 export default function Chat() {
   axios.defaults.baseURL = chatApiPath;
-  const token = localStorage.getItem('token');
-  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
   const [onlinePeople, setOnlinePeople] = useState<any>({});
   const [offlinePeople, setOfflinePeople] = useState<Record<string, User>>({});

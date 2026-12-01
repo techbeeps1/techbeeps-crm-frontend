@@ -256,7 +256,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Gurjeet"
+                      placeholder="e.g. Jan"
                       {...register('firstName', {
                         required: 'First name is required',
                         validate: (value) => (typeof value === 'string' && value.trim().length > 0) || 'First name cannot be blank or spaces only.',
@@ -280,7 +280,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Singh"
+                      placeholder="e.g. de Vries"
                       {...register('lastName', {
                         required: 'Last name is required',
                         validate: (value) => (typeof value === 'string' && value.trim().length > 0) || 'Last name cannot be blank or spaces only.',
@@ -363,7 +363,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
                   </label>
                   <input
                     type="email"
-                    placeholder="e.g. guri7756@gmail.com"
+                    placeholder="e.g. naam@voorbeeld.nl"
                     {...register('email', {
                       required: 'Email is required',
                       pattern: {

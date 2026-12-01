@@ -80,21 +80,17 @@ const EmailItem: React.FC<EmailItemProps> = ({
 
     const extractBodyTextFromHTML = (htmlContent: string): string => {
         if (!htmlContent) return '';
-        const tempElement = document.createElement('div');
-        tempElement.innerHTML = htmlContent;
-        const styles = tempElement.getElementsByTagName('style');
-        const scripts = tempElement.getElementsByTagName('script');
-        while (styles.length > 0) {
-            styles[0].parentNode?.removeChild(styles[0]);
-        }
-        while (scripts.length > 0) {
-            scripts[0].parentNode?.removeChild(scripts[0]);
-        }
-        const extractedText = tempElement.textContent || tempElement.innerText || '';
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlContent, 'text/html');
+        const body = doc.body;
+        if (!body) return '';
+
+        body.querySelectorAll('style, script, noscript').forEach((el) => el.remove());
+        const extractedText = body.textContent || '';
         const cleanedText = extractedText.replace(/\s+/g, ' ').trim();
+        if (!cleanedText) return '';
         const words = cleanedText.split(' ');
-        const firstWords = words.slice(0, 18).join(' ');
-        return firstWords;
+        return words.slice(0, 18).join(' ');
     };
 
     const deleteEmail = async (emailId: string) => {

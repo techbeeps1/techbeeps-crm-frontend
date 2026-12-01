@@ -36,6 +36,8 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
 
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [twoFactorTempToken, setTwoFactorTempToken] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState<string>('');
   const [logoUrl, setLogoUrl] = useState<string>(() => {
     const cached = typeof window !== 'undefined' ? localStorage.getItem('logoUrl') : null;
     return (cached && cached.startsWith('http')) ? resolveLogoUrl(cached) : resolveLogoUrl();
@@ -99,7 +101,14 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
         password: data.password,
       });
 
-      localStorage.setItem('token', response.data.token);
+      if (response.data?.requires2FA && response.data?.tempToken) {
+        setTwoFactorTempToken(response.data.tempToken);
+        setTwoFactorCode('');
+        toast.info('Enter the 6-digit code from your Authenticator app.');
+        return;
+      }
+
+      localStorage.removeItem('token');
       if (response.data.user) {
         localStorage.setItem('user', JSON.stringify(response.data.user));
       }
@@ -112,8 +121,40 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
       const errMsg =
         error?.response?.data?.msg ||
         error?.response?.data?.message ||
-        'Invalid email or password.';
+        (!error?.response ? 'Cannot reach server. Please check backend connection.' : 'Invalid email or password.');
       toast.error(`Login failed: ${errMsg}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorTempToken) return;
+    const cleanCode = twoFactorCode.replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(cleanCode)) {
+      toast.error('Please enter a valid 6-digit code.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await axios.post(`${apiPath}/user/2fa/verify-login`, {
+        tempToken: twoFactorTempToken,
+        code: cleanCode,
+      });
+
+      localStorage.removeItem('token');
+      if (response.data?.user) {
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+      }
+      toast.success('Signed in successfully!');
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 200);
+    } catch (error: any) {
+      const errMsg = error?.response?.data?.msg || 'Invalid 2FA code.';
+      toast.error(errMsg);
     } finally {
       setLoading(false);
     }
@@ -158,6 +199,50 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
       </div>
 
       {/* Form Area */}
+      {twoFactorTempToken ? (
+        <form onSubmit={handleVerifyTwoFactor} className="space-y-5">
+          <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2.5">
+            <MdShield className="text-primary text-lg shrink-0 mt-0.5" />
+            <span>
+              Two-Factor Authentication is active on this account. Open your Authenticator app and enter the 6-digit code.
+            </span>
+          </div>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+              Authenticator Code
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              autoFocus
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="123456"
+              className="w-full text-center tracking-[0.4em] font-mono text-lg bg-gray-2/50 dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-3 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setTwoFactorTempToken(null);
+                setTwoFactorCode('');
+              }}
+              className="w-1/3 py-3 px-4 rounded-xl border border-stroke dark:border-strokedark text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-gray-2 dark:hover:bg-meta-4 transition-colors cursor-pointer"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={loading || twoFactorCode.length !== 6}
+              className="w-2/3 flex items-center justify-center gap-2 bg-primary hover:bg-opacity-90 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-primary/30 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {loading ? 'Verifying...' : 'Verify & Sign In'}
+            </button>
+          </div>
+        </form>
+      ) : (
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Email Field */}
         <div>
@@ -206,10 +291,6 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
               type={showPassword ? 'text' : 'password'}
               {...register('password', {
                 required: 'Password is required',
-                minLength: {
-                  value: 6,
-                  message: 'Password must be at least 6 characters',
-                },
               })}
               placeholder="••••••••••••"
               className="w-full bg-gray-2/50 dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-3 pl-4 pr-11 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm font-medium transition-all"
@@ -264,6 +345,7 @@ const SignIn: React.FC<SignInProps> = ({ signup, setsignup, onResetPassword }) =
           </button>
         </div>
       </form>
+      )}
 
       {/* Footer Info */}
       <div className="pt-4 border-t border-stroke dark:border-strokedark text-center text-xs text-body dark:text-bodydark">

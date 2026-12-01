@@ -1,18 +1,20 @@
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import Chat from './Chat';
 import { useNavigate } from 'react-router-dom';
+import { UserContext } from './UserContext';
 
 export default function DemoChat() {
   const navigate = useNavigate();
-  const token = localStorage.getItem('token');
+  const { id, userData } = useContext(UserContext) as any;
+  const hasSession = Boolean(id || userData || (typeof localStorage !== 'undefined' && localStorage.getItem('user')));
 
   useEffect(() => {
-    if (!token) {
-      navigate('/auth/signin');
+    if (!hasSession) {
+      navigate('/login');
     }
-  }, [navigate, token]);
+  }, [navigate, hasSession]);
 
-  if (token) {
+  if (hasSession) {
     return (
       <div className="h-full w-full overflow-hidden">
         <Chat />

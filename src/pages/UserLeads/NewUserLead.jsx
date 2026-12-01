@@ -254,7 +254,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Gurjeet"
+                  placeholder="e.g. Jan"
                   {...register('firstName', { required: 'First name is required' })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
@@ -271,7 +271,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Singh"
+                  placeholder="e.g. de Vries"
                   {...register('lastName', { required: 'Last name is required' })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
@@ -291,7 +291,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                 </label>
                 <input
                   type="email"
-                  placeholder="e.g. guri7756@gmail.com"
+                  placeholder="e.g. naam@voorbeeld.nl"
                   {...register('email', { required: 'Email is required' })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />

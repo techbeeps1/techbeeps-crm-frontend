@@ -284,7 +284,7 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Sanjay Nagar, Jhotwara"
+                      placeholder="e.g. Damrak"
                       {...register('street', { required: 'Street is required' })}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                     />
@@ -301,7 +301,7 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Jaipur"
+                      placeholder="e.g. Amsterdam"
                       {...register('city', { required: 'City is required' })}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                     />

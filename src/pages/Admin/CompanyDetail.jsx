@@ -190,7 +190,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyName', { required: true })}
-                placeholder="e.g. Techbeeps Solutions Pvt Ltd"
+                placeholder="e.g. Bedrijf B.V."
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyName && (
@@ -206,7 +206,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyRegNumber', { required: true })}
-                placeholder="e.g. U72200DL2021PTC12345"
+                placeholder="e.g. 12345678"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyRegNumber && (
@@ -231,7 +231,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyAddress', { required: true })}
-                placeholder="e.g. Suite 402, Business Tower, Tech Park"
+                placeholder="e.g. Damrak 10, 1012 LG"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyAddress && (
@@ -247,7 +247,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyState', { required: true })}
-                placeholder="e.g. Delhi"
+                placeholder="e.g. Amsterdam"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyState && (
@@ -323,7 +323,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyPhone', { required: true })}
-                placeholder="e.g. 9876543210"
+                placeholder="e.g. 020 1234567"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyPhone && (
@@ -364,7 +364,7 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyTaxNumber', { required: true })}
-                placeholder="e.g. 07AAAAA0000A1Z5"
+                placeholder="e.g. NL123456789B01"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium uppercase"
               />
               {errors.companyTaxNumber && (

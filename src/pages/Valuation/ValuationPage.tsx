@@ -600,12 +600,25 @@ const ValuationPage: React.FC = () => {
   };
   const postData = async (data: any) => {
     setLoading(true);
+    const idempotencyStorageKey = `valuation_idem_${draftKey}`;
+    let idemKey = sessionStorage.getItem(idempotencyStorageKey);
+    if (!idemKey) {
+      idemKey =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `val-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem(idempotencyStorageKey, idemKey);
+    }
     try {
-      const response = await axios.post(`${apiPath}/api/valuation`, data);
+      const response = await axios.post(`${apiPath}/api/valuation`, {
+        ...data,
+        idempotencyKey: idemKey,
+      });
 
       if (response.status === 200) {
         notify('Valuation Success');
         clearIntakeDraft(draftKey);
+        sessionStorage.removeItem(idempotencyStorageKey);
         const targetJobId = (OpenType !== 'customer' && OpenId) || response.data?.job?._id || data?.jobId;
         if (targetJobId && targetJobId !== 'new') {
           navigate(`/jobs/${targetJobId}`);

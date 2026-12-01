@@ -14,6 +14,8 @@ import ValuationPage from './pages/Valuation/ValuationPage';
 import NotFound from './pages/NotFound';
 import { UserContext } from './UserContext';
 import { NetworkStatusProvider } from './context/NetworkStatusContext';
+import axios from 'axios';
+import { apiPath } from '../apiPath';
 
 const DefaultLayout = lazy(() => import('./layout/DefaultLayout'));
 
@@ -61,12 +63,33 @@ const ProtectedRoute = ({
 
 function App() {
   const [loading, setLoading] = useState<boolean>(true);
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<boolean>(false);
 
   useEffect(() => {
-    let token = localStorage.getItem('token') || '';
-    setToken(token);
-    setTimeout(() => setLoading(false), 1000);
+    let mounted = true;
+    try {
+      localStorage.removeItem('token');
+    } catch {}
+    axios
+      .get(`${apiPath}/user/session`, { withCredentials: true })
+      .then((res) => {
+        if (!mounted) return;
+        if (res.data?.authenticated && res.data?.user) {
+          localStorage.setItem('user', JSON.stringify(res.data.user));
+          setToken(true);
+        } else {
+          setToken(false);
+        }
+      })
+      .catch(() => {
+        if (mounted) setToken(false);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   return (
@@ -108,6 +131,7 @@ function App() {
                       }
                     />
                   ))}
+                  <Route path="/login" element={<Navigate to="/" replace />} key="auth-login-redirect" />
                   <Route path="*" element={<NotFound />} key="root-not-found" />
                 </Route>
                 <Route path="/intake/:type/:Id/" element={<ValuationPage />} />

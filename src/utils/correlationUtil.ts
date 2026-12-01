@@ -73,6 +73,7 @@ axios.interceptors.request.use((config) => {
   const isInternal = isInternalBackendUrl(config.url);
 
   if (!isInternal) {
+    config.withCredentials = false;
     // Strip sensitive authentication tokens & correlation headers for third-party endpoints
     // This prevents JWT token leakage to OpenStreetMap, OSRM, external CDNs, etc.
     delete config.headers['Authorization'];
@@ -90,6 +91,9 @@ axios.interceptors.request.use((config) => {
     return config;
   }
 
+  // Internal CRM requests: send HttpOnly session cookie automatically (X-02)
+  config.withCredentials = true;
+
   // Internal CRM requests: Inject X-Correlation-ID for end-to-end tracing
   if (!config.headers['X-Correlation-ID']) {
     const id =
@@ -99,20 +103,13 @@ axios.interceptors.request.use((config) => {
     config.headers['X-Correlation-ID'] = id;
   }
 
-  // Internal CRM requests: Inject Bearer token if not already set
-  if (!config.headers['Authorization'] && !config.headers['authorization']) {
-    try {
-      const token =
-        typeof localStorage !== 'undefined'
-          ? localStorage.getItem('token')
-          : typeof sessionStorage !== 'undefined'
-          ? sessionStorage.getItem('token')
-          : null;
-      if (token && token !== 'null' && token !== 'undefined') {
-        config.headers['Authorization'] = `Bearer ${token}`;
-      }
-    } catch (e) {
-      // Ignore storage access errors
+  // Strip empty/placeholder Bearer headers (e.g., "Bearer null" from legacy callers) so cookie auth works cleanly
+  const authVal = config.headers['Authorization'] || config.headers['authorization'];
+  if (typeof authVal === 'string') {
+    const trimmedAuth = authVal.replace(/^Bearer\s+/i, '').trim();
+    if (!trimmedAuth || trimmedAuth === 'null' || trimmedAuth === 'undefined') {
+      delete config.headers['Authorization'];
+      delete config.headers['authorization'];
     }
   }
 
@@ -131,3 +128,28 @@ axios.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Ensure native fetch() calls to internal CRM backends also include HttpOnly cookies and strip placeholder Bearer headers
+if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input?.url;
+    if (isInternalBackendUrl(rawUrl)) {
+      const nextInit: RequestInit = { ...init, credentials: init?.credentials || 'include' };
+      if (nextInit.headers) {
+        const headers = new Headers(nextInit.headers);
+        const authVal = headers.get('Authorization') || headers.get('authorization');
+        if (authVal) {
+          const bearer = authVal.replace(/^Bearer\s+/i, '').trim();
+          if (!bearer || bearer === 'null' || bearer === 'undefined') {
+            headers.delete('Authorization');
+            headers.delete('authorization');
+          }
+        }
+        nextInit.headers = headers;
+      }
+      return originalFetch(input, nextInit);
+    }
+    return originalFetch(input, init);
+  };
+}
