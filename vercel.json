@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/backend/(.*)",
+      "destination": "https://techbeeps-crm-backend-9i4i.vercel.app/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

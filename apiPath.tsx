@@ -6,7 +6,7 @@ const isLocalhost = Boolean(
 
 export const apiPath = isLocalhost
   ? "http://localhost:8080"
-  : "https://techbeeps-crm-backend-9i4i.vercel.app";
+  : "/backend";
 
 export const imageUrl = isLocalhost
   ? "http://localhost:4040"
@@ -14,7 +14,7 @@ export const imageUrl = isLocalhost
 
 export const chatApiPath = isLocalhost
   ? "http://localhost:8080/chatBackend"
-  : "https://techbeeps-crm-backend-9i4i.vercel.app/chatBackend";
+  : "/backend/chatBackend";
 
 // Dynamically derive WebSocket URL from imageUrl (http -> ws, https -> wss)
 export const chatWsUrl = imageUrl.replace(/^http/, 'ws');
