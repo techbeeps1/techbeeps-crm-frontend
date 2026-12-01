@@ -1,12 +1,16 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MdOutlineSearchOff, MdHome, MdArrowBack } from 'react-icons/md';
+import { MdOutlineSearchOff, MdHome, MdArrowBack, MdLogin } from 'react-icons/md';
 
-const NotFound: React.FC = () => {
+interface NotFoundProps {
+  isAuthenticated?: boolean;
+}
+
+const NotFound: React.FC<NotFoundProps> = ({ isAuthenticated = true }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center p-4">
+    <div className={`${isAuthenticated ? 'min-h-[75vh]' : 'min-h-screen bg-whiten dark:bg-boxdark-2'} flex items-center justify-center p-4`}>
       <div className="w-full max-w-xl bg-white dark:bg-boxdark rounded-3xl border border-stroke dark:border-strokedark p-8 sm:p-12 text-center shadow-lg space-y-6">
         {/* Animated 404 Badge */}
         <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
@@ -33,11 +37,11 @@ const NotFound: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(isAuthenticated ? '/' : '/login')}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-sm shadow-md shadow-primary/20 transition-all cursor-pointer active:scale-95"
           >
-            <MdHome className="text-lg" />
-            Back to Dashboard
+            {isAuthenticated ? <MdHome className="text-lg" /> : <MdLogin className="text-lg" />}
+            {isAuthenticated ? 'Back to Dashboard' : 'Go to Login'}
           </button>
           <button
             type="button"

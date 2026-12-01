@@ -8,11 +8,13 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
 
 const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
   const [open, setOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState<{ type: 'success' | 'info'; text: string } | null>(null);
 
   const {
     register,
@@ -20,9 +22,36 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
     formState: { errors },
     control,
     reset,
+    watch,
+    setValue,
   } = useForm({
     defaultValues: address || {},
   });
+
+  const handleAddressLookup = async () => {
+    const rawPostcode = watch('postcode') || '';
+    const houseNumber = watch('houseNumber') || '';
+    const addition = watch('addition') || '';
+    const country = watch('country') || 'Netherlands';
+    if (!rawPostcode || !houseNumber) return;
+
+    setLookupStatus(null);
+    try {
+      const res = await lookupDutchAddress({ postcode: rawPostcode, houseNumber, addition, country });
+      if (res.success && res.street && res.city) {
+        setValue('street', res.street, { shouldValidate: true, shouldDirty: true });
+        setValue('city', res.city, { shouldValidate: true, shouldDirty: true });
+        if (!watch('country')) {
+          setValue('country', 'Netherlands', { shouldValidate: true, shouldDirty: true });
+        }
+        setLookupStatus({ type: 'success', text: `Auto-filled: ${res.street}, ${res.city}` });
+      } else if (res.message && !res.message.includes('Foreign country')) {
+        setLookupStatus({ type: 'info', text: res.message });
+      }
+    } catch {
+      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
+    }
+  };
 
   const [countries, setCountries] = useState<string[]>([]);
   const [property, setProperty] = useState<string[]>([]);
@@ -212,8 +241,11 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. 335701"
-                      {...register('postcode', { required: 'Postcode is required' })}
+                      placeholder="e.g. 1234 AB"
+                      {...register('postcode', {
+                        required: 'Postcode is required',
+                        onBlur: handleAddressLookup,
+                      })}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                     />
                     {errors.postcode && (
@@ -230,7 +262,10 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
                     <input
                       type="text"
                       placeholder="e.g. 15"
-                      {...register('houseNumber', { required: 'House number is required' })}
+                      {...register('houseNumber', {
+                        required: 'House number is required',
+                        onBlur: handleAddressLookup,
+                      })}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                     />
                     {errors.houseNumber && (
@@ -285,10 +320,15 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. near Pink city 2"
-                    {...register('addition')}
+                    placeholder="e.g. A"
+                    {...register('addition', { onBlur: handleAddressLookup })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
+                  {lookupStatus && (
+                    <span className={`text-xs mt-1 block ${lookupStatus.type === 'success' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                      {lookupStatus.text}
+                    </span>
+                  )}
                 </div>
 
                 {/* Type of Property & Country */}

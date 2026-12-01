@@ -115,8 +115,9 @@ function App() {
               </>
             ) : (
               <>
+                <Route path="/" element={<Navigate to="/login" />} key="root-home-redirect" />
                 <Route path="/login" element={<UserRoot />} key="root-login" />
-                <Route path="/*" element={<Navigate to="/login" />} key="root-login" />
+                <Route path="*" element={<NotFound isAuthenticated={false} />} key="public-not-found" />
               </>
             )}
 

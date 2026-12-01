@@ -6,19 +6,50 @@ import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
+import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
+import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
 
 const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData }) => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
     control,
     reset,
+    watch,
+    setValue,
   } = useForm({ defaultValues: customerData || {} });
 
   const [countries, setCountries] = useState([]);
   const [property, setProperty] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState(null);
+
+  const handleAddressLookup = async () => {
+    const rawPostcode = watch('postcode') || '';
+    const houseNumber = watch('houseNumber') || '';
+    const addition = watch('addition') || '';
+    const country = watch('country') || 'Netherlands';
+    if (!rawPostcode || !houseNumber) return;
+
+    setLookupStatus(null);
+    try {
+      const res = await lookupDutchAddress({ postcode: rawPostcode, houseNumber, addition, country });
+      if (res.success && res.street && res.city) {
+        setValue('street', res.street, { shouldValidate: true, shouldDirty: true });
+        setValue('city', res.city, { shouldValidate: true, shouldDirty: true });
+        if (!watch('country')) {
+          setValue('country', 'Netherlands', { shouldValidate: true, shouldDirty: true });
+        }
+        setLookupStatus({ type: 'success', text: `Auto-filled: ${res.street}, ${res.city}` });
+      } else if (res.message && !res.message.includes('Foreign country')) {
+        setLookupStatus({ type: 'info', text: res.message });
+      }
+    } catch {
+      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
+    }
+  };
 
   useEffect(() => {
     if (customerData) {
@@ -26,16 +57,23 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
     }
   }, [customerData, reset]);
 
-  const handleClose = () => setOpen(false);
+  const handleClose = (force = false) => {
+    if (force !== true && isDirty) {
+      setShowDirtyConfirm(true);
+      return;
+    }
+    setShowDirtyConfirm(false);
+    setOpen(false);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || showDirtyConfirm) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape') handleClose(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, showDirtyConfirm, isDirty]);
 
   const notify = (message) =>
     toast.success(message, {
@@ -147,7 +185,7 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
         },
       );
       if (response.data.success === true) {
-        handleClose();
+        handleClose(true);
         handler();
         reset();
         setLoading(false);
@@ -309,8 +347,8 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 335701"
-                    {...register('postcode', { required: 'Postcode is required' })}
+                    placeholder="e.g. 1234 AB"
+                    {...register('postcode', { required: 'Postcode is required', onBlur: handleAddressLookup })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.postcode && (
@@ -327,7 +365,7 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   <input
                     type="text"
                     placeholder="e.g. 42A"
-                    {...register('houseNumber', { required: 'House number is required' })}
+                    {...register('houseNumber', { required: 'House number is required', onBlur: handleAddressLookup })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.houseNumber && (
@@ -381,9 +419,14 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                 <input
                   type="text"
                   placeholder="e.g. Apt 4B, Near Central Park"
-                  {...register('addition')}
+                  {...register('addition', { onBlur: handleAddressLookup })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
+                {lookupStatus && (
+                  <span className={`text-xs mt-1 block ${lookupStatus.type === 'success' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                    {lookupStatus.text}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -522,6 +565,17 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
           </button>
         </div>
       </div>
+      <DirtyConfirmDialog
+        open={showDirtyConfirm}
+        title="Discard changes?"
+        message="You have unsaved changes in this lead conversion form. If you close now, your entered information will be discarded."
+        discardText="Discard Changes"
+        onContinueEditing={() => setShowDirtyConfirm(false)}
+        onDiscardChanges={() => {
+          reset(customerData || {});
+          handleClose(true);
+        }}
+      />
     </div>
   );
 };

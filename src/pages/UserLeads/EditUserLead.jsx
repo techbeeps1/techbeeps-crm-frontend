@@ -6,25 +6,44 @@ import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
+import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
 
 const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
     control,
     reset,
   } = useForm({ defaultValues: customerData || {} });
 
   const [loading, setLoading] = useState(false);
+  const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
 
   useEffect(() => {
     if (customerData) {
       reset(customerData);
     }
+    setShowDirtyConfirm(false);
   }, [customerData, reset]);
 
-  const handleClose = () => setOpen(false);
+  const handleClose = (force = false) => {
+    if (force !== true && isDirty) {
+      setShowDirtyConfirm(true);
+      return;
+    }
+    setShowDirtyConfirm(false);
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    if (!open || showDirtyConfirm) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') handleClose(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, showDirtyConfirm, isDirty]);
 
   const notify = (message) =>
     toast.success(message, {
@@ -107,7 +126,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
         },
       );
       if (response.data.success === true) {
-        handleClose();
+        handleClose(true);
         handler();
         setLoading(false);
         notify('Lead updated successfully');
@@ -436,6 +455,17 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
           </button>
         </div>
       </div>
+      <DirtyConfirmDialog
+        open={showDirtyConfirm}
+        title="Discard changes?"
+        message="You have unsaved changes in this lead form. If you close now, your entered information will be discarded."
+        discardText="Discard Changes"
+        onContinueEditing={() => setShowDirtyConfirm(false)}
+        onDiscardChanges={() => {
+          reset(customerData || {});
+          handleClose(true);
+        }}
+      />
     </div>
   );
 };

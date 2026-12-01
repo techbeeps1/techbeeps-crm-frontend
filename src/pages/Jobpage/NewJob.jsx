@@ -28,11 +28,33 @@ import axios from 'axios';
 import Loader from '../../common/Loader';
 import { formatLabel } from '../../utils/labelUtil';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
+import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
 
 const NewJob = ({ handler }) => {
   const [open, setOpen] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const handleJobAddressLookup = async (prefix) => {
+    const postcode = watch(`${prefix}.postcode`) || '';
+    const houseNumber = watch(`${prefix}.houseNumber`) || '';
+    const addition = watch(`${prefix}.addition`) || '';
+    const country = watch(`${prefix}.country`) || 'Netherlands';
+    if (!postcode || !houseNumber) return;
+
+    try {
+      const res = await lookupDutchAddress({ postcode, houseNumber, addition, country });
+      if (res.success && res.street && res.city) {
+        setValue(`${prefix}.street`, res.street, { shouldValidate: true, shouldDirty: true });
+        setValue(`${prefix}.city`, res.city, { shouldValidate: true, shouldDirty: true });
+        if (!watch(`${prefix}.country`)) {
+          setValue(`${prefix}.country`, 'Netherlands', { shouldValidate: true, shouldDirty: true });
+        }
+      }
+    } catch {
+      // Silent fallback to manual entry
+    }
+  };
 
   // Form State
   const {
@@ -674,7 +696,7 @@ const NewJob = ({ handler }) => {
                     <input
                       type="text"
                       placeholder="12"
-                      {...register('load.houseNumber')}
+                      {...register('load.houseNumber', { onBlur: () => handleJobAddressLookup('load') })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
@@ -688,7 +710,7 @@ const NewJob = ({ handler }) => {
                     <input
                       type="text"
                       placeholder="A"
-                      {...register('load.addition')}
+                      {...register('load.addition', { onBlur: () => handleJobAddressLookup('load') })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
@@ -699,7 +721,7 @@ const NewJob = ({ handler }) => {
                     <input
                       type="text"
                       placeholder="1012 JS"
-                      {...register('load.postcode')}
+                      {...register('load.postcode', { onBlur: () => handleJobAddressLookup('load') })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
@@ -814,7 +836,7 @@ const NewJob = ({ handler }) => {
                         <input
                           type="text"
                           placeholder="45"
-                          {...register('unload.houseNumber')}
+                          {...register('unload.houseNumber', { onBlur: () => handleJobAddressLookup('unload') })}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
@@ -828,7 +850,7 @@ const NewJob = ({ handler }) => {
                         <input
                           type="text"
                           placeholder="B"
-                          {...register('unload.addition')}
+                          {...register('unload.addition', { onBlur: () => handleJobAddressLookup('unload') })}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
@@ -839,7 +861,7 @@ const NewJob = ({ handler }) => {
                         <input
                           type="text"
                           placeholder="3012 AA"
-                          {...register('unload.postcode')}
+                          {...register('unload.postcode', { onBlur: () => handleJobAddressLookup('unload') })}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
