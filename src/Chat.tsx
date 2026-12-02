@@ -41,7 +41,6 @@ interface MessagesPerUser {
 }
 
 export default function Chat() {
-  axios.defaults.baseURL = chatApiPath;
 
   const [onlinePeople, setOnlinePeople] = useState<any>({});
   const [offlinePeople, setOfflinePeople] = useState<Record<string, User>>({});
@@ -161,7 +160,7 @@ export default function Chat() {
               [selectedUserId!]: uniqBy(updatedMessages, '_id'),
             };
           });
-          await axios.put(`/messages/${messageData._id}/markAsRead`);
+          await axios.put(`${chatApiPath}/messages/${messageData._id}/markAsRead`);
         } else {
           handleUnreadMessage(messageData);
         }
@@ -249,7 +248,7 @@ export default function Chat() {
     }
 
     if (file) {
-      axios.get(`/messages/${selectedUserId}`).then((res) => {
+      axios.get(`${chatApiPath}/messages/${selectedUserId}`).then((res) => {
         setMessagesPerUser((prev: any) => ({
           ...prev,
           [selectedUserId!]: uniqBy(res.data, '_id'),
@@ -290,7 +289,7 @@ export default function Chat() {
 
   const refreshMessages = () => {
     if (selectedUserId) {
-      axios.get(`/messages/${selectedUserId}`).then((res) => {
+      axios.get(`${chatApiPath}/messages/${selectedUserId}`).then((res) => {
         setMessagesPerUser((prev: any) => ({
           ...prev,
           [selectedUserId!]: uniqBy(res.data, '_id'),
@@ -310,7 +309,7 @@ export default function Chat() {
   }, [messagesPerUser[selectedUserId!]]);
 
   useEffect(() => {
-    axios.get('/people').then((res) => {
+    axios.get(`${chatApiPath}/people`).then((res) => {
       const allMap: Record<string, User> = {};
       const peopleList: User[] = res.data || [];
       peopleList.forEach((p: User) => {
@@ -350,7 +349,7 @@ export default function Chat() {
               !message.read && message.sender === selectedUserId,
           );
           const markAsReadPromises = unread.map((message: Message) =>
-            axios.put(`/messages/${message._id}/markAsRead`),
+            axios.put(`${chatApiPath}/messages/${message._id}/markAsRead`),
           );
 
           Promise.all(markAsReadPromises)

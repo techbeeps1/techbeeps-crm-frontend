@@ -93,6 +93,9 @@ axios.interceptors.request.use((config) => {
 
   // Internal CRM requests: send HttpOnly session cookie automatically (X-02)
   config.withCredentials = true;
+  if (config.url && config.url.startsWith('/backend')) {
+    config.baseURL = undefined;
+  }
 
   // Internal CRM requests: Inject X-Correlation-ID for end-to-end tracing
   if (!config.headers['X-Correlation-ID']) {
