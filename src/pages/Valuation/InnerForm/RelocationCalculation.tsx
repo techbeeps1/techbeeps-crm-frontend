@@ -30,7 +30,7 @@ const RelocationCalculation: React.FC<any> = ({
   const cubicResolution = resolveRatePrecedence({
     currentValue: curCubic,
     packageValue: packageData?.offers?.pricePerMeterCubic ?? packageData?.relocation?.pricePerMeterCubic,
-    globalDefaultValue: activeSettings?.standardPrice?.pricePerMeterCubic ?? 60,
+    globalDefaultValue: activeSettings?.standardPrice?.pricePerMeterCubic,
     unit: priceAgreement === 'onhourly_basis' ? '€/hr' : '€/m³',
     isUserEdited: !!userEditedRates['pricePerMeterCubic'],
   });
@@ -40,7 +40,7 @@ const RelocationCalculation: React.FC<any> = ({
   const hourlyResolution = resolveRatePrecedence({
     currentValue: curHourly,
     packageValue: packageData?.offers?.pricePerHour ?? packageData?.relocation?.pricePerHour,
-    globalDefaultValue: activeSettings?.standardPrice?.pricePerHour ?? 25,
+    globalDefaultValue: activeSettings?.standardPrice?.pricePerHour,
     unit: '€/hr',
     isUserEdited: !!userEditedRates['pricePerHour'],
   });
@@ -50,7 +50,7 @@ const RelocationCalculation: React.FC<any> = ({
   const kmResolution = resolveRatePrecedence({
     currentValue: curKm,
     packageValue: packageData?.offers?.pricePerKilometer ?? packageData?.relocation?.pricePerKilometer,
-    globalDefaultValue: activeSettings?.standardPrice?.pricePerKilometer ?? 3,
+    globalDefaultValue: activeSettings?.standardPrice?.pricePerKilometer,
     unit: '€/km',
     isUserEdited: !!userEditedRates['pricePerKilometer'],
   });

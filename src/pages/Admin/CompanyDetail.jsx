@@ -20,11 +20,13 @@ import {
 } from 'react-icons/md';
 
 const CompanySettings = () => {
-  const { register, handleSubmit, reset, formState: { errors } } = useForm();
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
   const [loading, setLoading] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingData, setPendingData] = useState(null);
   const [countryList, setCountryList] = useState([]);
+  const logoUrlValue = watch('logoUrl');
 
   const notify = (message) => toast.success(message);
   const notifyError = (message) =>
@@ -96,8 +98,8 @@ const CompanySettings = () => {
       return;
     }
 
-    if (!/^\d{7,15}$/.test((data.companyPhone || '').trim())) {
-      notifyError('Company Phone must be between 7 and 15 digits.');
+    if (!/^[+\d\s()-]{7,20}$/.test((data.companyPhone || '').trim()) || (data.companyPhone || '').replace(/\D/g, '').length < 7) {
+      notifyError('Company Phone must contain at least 7 digits.');
       return;
     }
 
@@ -125,6 +127,36 @@ const CompanySettings = () => {
     setShowConfirmModal(true);
   };
 
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+      const res = await fetch(`${apiPath}/api/upload-logo`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+        },
+        body: formData,
+      });
+      const json = await res.json();
+      if (res.ok && (json.logoUrl || json.fileUrl)) {
+        const nextUrl = json.logoUrl || json.fileUrl;
+        setValue('logoUrl', nextUrl, { shouldDirty: true });
+        notify('Company logo uploaded!');
+      } else {
+        notifyError(json.message || 'Logo upload failed.');
+      }
+    } catch (err) {
+      notifyError('Logo upload failed.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
   const confirmAndSave = async () => {
     if (!pendingData) return;
     setShowConfirmModal(false);
@@ -133,6 +165,7 @@ const CompanySettings = () => {
     try {
       const response = await fetch(`${apiPath}/api/company-details`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
@@ -224,18 +257,34 @@ const CompanySettings = () => {
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Address */}
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="block text-xs font-bold text-black dark:text-white mb-1.5 flex items-center gap-1">
                 <MdLocationOn className="text-slate-400 text-sm" />
                 Street Address <span className="text-meta-1">*</span>
               </label>
               <input
                 {...register('companyAddress', { required: true })}
-                placeholder="e.g. Damrak 10, 1012 LG"
+                placeholder="e.g. Damrak 10"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               />
               {errors.companyAddress && (
                 <span className="text-meta-1 text-xs mt-1 block">Address is required</span>
+              )}
+            </div>
+
+            {/* Postcode */}
+            <div>
+              <label className="block text-xs font-bold text-black dark:text-white mb-1.5 flex items-center gap-1">
+                <MdLocationOn className="text-slate-400 text-sm" />
+                Postcode <span className="text-meta-1">*</span>
+              </label>
+              <input
+                {...register('companyPostalCode', { required: true })}
+                placeholder="e.g. 1012 LG"
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium uppercase"
+              />
+              {errors.companyPostalCode && (
+                <span className="text-meta-1 text-xs mt-1 block">Postcode is required</span>
               )}
             </div>
 
@@ -380,12 +429,85 @@ const CompanySettings = () => {
               </label>
               <input
                 {...register('companyVatNumber', { required: true })}
-                placeholder="e.g. VAT12345678"
+                placeholder="e.g. NL123456789B01"
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium uppercase"
               />
               {errors.companyVatNumber && (
                 <span className="text-meta-1 text-xs mt-1 block">VAT Number is required</span>
               )}
+            </div>
+          </div>
+        </div>
+
+        {/* Section 5: Bank & IBAN Details */}
+        <div className="bg-gray-2/70 dark:bg-meta-4/20 p-5 rounded-2xl border border-stroke dark:border-strokedark space-y-4">
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+            <MdReceiptLong className="text-primary text-base" />
+            Bank &amp; Payment Details
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-black dark:text-white mb-1.5">
+                Bank Name
+              </label>
+              <input
+                {...register('bankName')}
+                placeholder="e.g. ING Bank"
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-black dark:text-white mb-1.5">
+                IBAN <span className="text-meta-1">*</span>
+              </label>
+              <input
+                {...register('iban', { required: true })}
+                placeholder="e.g. NL00 INGB 0000 0000 00"
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium uppercase"
+              />
+              {errors.iban && (
+                <span className="text-meta-1 text-xs mt-1 block">IBAN is required</span>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-black dark:text-white mb-1.5">
+                BIC / SWIFT
+              </label>
+              <input
+                {...register('bic')}
+                placeholder="e.g. INGBNL2A"
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium uppercase"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 6: Company Logo */}
+        <div className="bg-gray-2/70 dark:bg-meta-4/20 p-5 rounded-2xl border border-stroke dark:border-strokedark space-y-4">
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Company Logo (PDF &amp; Emails)
+          </h4>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            {logoUrlValue && (
+              <img
+                src={logoUrlValue.startsWith('/') ? `${apiPath}${logoUrlValue}` : logoUrlValue}
+                alt="Company Logo"
+                className="h-14 w-auto rounded border border-stroke bg-white p-1 object-contain"
+              />
+            )}
+            <div className="flex-1 w-full space-y-2">
+              <input
+                {...register('logoUrl')}
+                placeholder="Logo URL or upload below"
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2 px-4 outline-none focus:border-primary text-sm"
+              />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleLogoUpload}
+                disabled={uploadingLogo}
+                className="block text-xs text-slate-600"
+              />
             </div>
           </div>
         </div>

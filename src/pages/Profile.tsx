@@ -1,4 +1,5 @@
 import React, { useContext, useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Dialog } from '@mui/material';
 import { UserContext } from '../UserContext';
 import { useForm, Controller } from 'react-hook-form';
@@ -43,6 +44,22 @@ const Profile: React.FC = () => {
   const [twoFactorDisableConfirmOpen, setTwoFactorDisableConfirmOpen] = useState<boolean>(false);
   const [twoFactorPassword, setTwoFactorPassword] = useState<string>('');
   const [twoFactorBusy, setTwoFactorBusy] = useState<boolean>(false);
+  const [highlight2FA, setHighlight2FA] = useState<boolean>(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash === '#two-factor-auth') {
+      setHighlight2FA(true);
+      const scrollTimer = setTimeout(() => {
+        document.getElementById('two-factor-auth')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      const clearTimer = setTimeout(() => setHighlight2FA(false), 2600);
+      return () => {
+        clearTimeout(scrollTimer);
+        clearTimeout(clearTimer);
+      };
+    }
+  }, [location.hash, location.key, userData]);
 
   const handleStartTwoFactorSetup = async () => {
     setTwoFactorBusy(true);
@@ -646,7 +663,14 @@ const Profile: React.FC = () => {
       </div>
 
       {/* 2B. Two-Factor Authentication (Authenticator App) */}
-      <div className="bg-white dark:bg-boxdark rounded-3xl border border-stroke dark:border-strokedark p-6 sm:p-7 shadow-xs space-y-4">
+      <div
+        id="two-factor-auth"
+        className={`bg-white dark:bg-boxdark rounded-3xl border p-6 sm:p-7 shadow-xs space-y-4 transition-all duration-300 ${
+          highlight2FA
+            ? 'border-primary ring-2 ring-primary/40 ring-offset-2'
+            : 'border-stroke dark:border-strokedark'
+        }`}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xl shrink-0">

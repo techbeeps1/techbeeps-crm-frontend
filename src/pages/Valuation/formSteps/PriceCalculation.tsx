@@ -12,7 +12,7 @@ import { apiPath } from "../../../../apiPath";
 import { resolveRatePrecedence } from "../../../utils/ratePrecedenceUtil";
 import { convertToTimeFormat } from "../../../utils/timeUtil";
 import { calculateLiftService, resolvePropertySurcharge } from "../../../utils/labourCalculator";
-import { buildRouteCacheKey, calculateHaversineFallback, RouteCalculationResult } from "../../../utils/routeCalculator";
+import { buildRouteCacheKey, RouteCalculationResult } from "../../../utils/routeCalculator";
 import PricingV3AdviceWidget from "../components/PricingV3AdviceWidget";
 
 
@@ -82,6 +82,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
     }
 
     const [isCalculatingDistance, setIsCalculatingDistance] = useState(false);
+    const [routeError, setRouteError] = useState<string | null>(null);
+    const [missingRates, setMissingRates] = useState<string[]>([]);
 
     useEffect(() => {
         const filteredData = filterFurnitureData(rooms);
@@ -90,9 +92,11 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         }, 0));
         setValue('relocation.totalVolume', calculatedVolume <= 0.0001 ? '0.00' : calculatedVolume.toFixed(2));
 
-        // UM-013: Rate source precedence: package rates -> features/standardPrice settings -> fallback
+        const missing: string[] = [];
+
+        // UM-013 / A3.3: Rate source precedence: package rates -> features/standardPrice settings (no silent hardcoded defaults)
         const pkgCubic = packageData?.offers?.pricePerMeterCubic ?? packageData?.relocation?.pricePerMeterCubic;
-        const globalCubic = activeSettings?.standardPrice?.pricePerMeterCubic ?? 60;
+        const globalCubic = activeSettings?.standardPrice?.pricePerMeterCubic;
         const curCubic = watch('relocation.pricePerMeterCubic');
         const resCubic = resolveRatePrecedence({
             currentValue: curCubic,
@@ -100,12 +104,14 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
             globalDefaultValue: globalCubic,
             unit: priceAgreement === 'onhourly_basis' ? '€/hr' : '€/m³',
         });
-        if (curCubic === undefined || curCubic === '' || Number(curCubic) === 0) {
-            setValue('relocation.pricePerMeterCubic', resCubic.rate || 60);
+        if (resCubic.isMissing) {
+            missing.push('Price per m³');
+        } else if (curCubic === undefined || curCubic === '' || Number(curCubic) === 0) {
+            setValue('relocation.pricePerMeterCubic', resCubic.rate);
         }
 
         const pkgHourly = packageData?.offers?.pricePerHour ?? packageData?.relocation?.pricePerHour;
-        const globalHourly = activeSettings?.standardPrice?.pricePerHour ?? 25;
+        const globalHourly = activeSettings?.standardPrice?.pricePerHour;
         const curHourly = watch('relocation.pricePerHour');
         const resHourly = resolveRatePrecedence({
             currentValue: curHourly,
@@ -113,12 +119,14 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
             globalDefaultValue: globalHourly,
             unit: '€/hr',
         });
-        if (curHourly === undefined || curHourly === '' || Number(curHourly) === 0) {
-            setValue('relocation.pricePerHour', resHourly.rate || 25);
+        if (resHourly.isMissing) {
+            missing.push('Price per hour');
+        } else if (curHourly === undefined || curHourly === '' || Number(curHourly) === 0) {
+            setValue('relocation.pricePerHour', resHourly.rate);
         }
 
         const pkgKm = packageData?.offers?.pricePerKilometer ?? packageData?.relocation?.pricePerKilometer;
-        const globalKm = activeSettings?.standardPrice?.pricePerKilometer ?? 3;
+        const globalKm = activeSettings?.standardPrice?.pricePerKilometer;
         const curKm = watch('relocation.pricePerKilometer');
         const resKm = resolveRatePrecedence({
             currentValue: curKm,
@@ -126,9 +134,13 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
             globalDefaultValue: globalKm,
             unit: '€/km',
         });
-        if (curKm === undefined || curKm === '' || Number(curKm) === 0) {
-            setValue('relocation.pricePerKilometer', resKm.rate || 3);
+        if (resKm.isMissing) {
+            missing.push('Price per km');
+        } else if (curKm === undefined || curKm === '' || Number(curKm) === 0) {
+            setValue('relocation.pricePerKilometer', resKm.rate);
         }
+
+        setMissingRates(missing);
     }, [rooms, activeSettings, packageData, setValue]);
 
     const buildAddressCandidates = (addr: any): string[] => {
@@ -237,7 +249,9 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         startCoords: [number, number],
         endCoords: [number, number],
     ): Promise<RouteCalculationResult> => {
-        // Tier 1: Backend Driving Directions Proxy (OpenRouteService + OSRM + Haversine)
+        let backendError = '';
+
+        // Tier 1: Backend Driving Directions Proxy (OpenRouteService + OSRM)
         try {
             const res = await axios.post(
                 `${apiPath}/api/routing/directions`,
@@ -253,11 +267,12 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                     status: res.data.status || 'CONFIRMED_ROAD',
                 };
             }
-        } catch (e) {
-            // Fallback to local OSRM if backend unreachable
+            backendError = res.data?.message || '';
+        } catch (e: any) {
+            backendError = e?.response?.data?.message || e?.message || '';
         }
 
-        // Tier 2: OSRM Routing
+        // Tier 2: Direct OSRM Routing
         try {
             const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startCoords[0]},${startCoords[1]};${endCoords[0]},${endCoords[1]}?overview=false`;
             const res = await axios.get(osrmUrl, { timeout: 5000 });
@@ -272,11 +287,10 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 };
             }
         } catch (e) {
-            // Fallback to Haversine
+            // Do not silently fall back to Haversine (A3.3)
         }
 
-        // Tier 3: Haversine distance with road factor & explicit fallback labeling
-        return calculateHaversineFallback(startCoords, endCoords);
+        throw new Error(backendError || 'Route calculation failed. Routing services are unavailable.');
     };
 
     const currentAddressKey = buildRouteCacheKey(watch('load'), watch('unload'));
@@ -316,6 +330,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
 
         const currentReqId = ++routeRequestId.current;
         setIsCalculatingDistance(true);
+        setRouteError(null);
         try {
             const startCoords = await geocodeAddress(load);
             const endCoords = await geocodeAddress(unload);
@@ -325,20 +340,31 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 return;
             }
 
-            if (startCoords && endCoords) {
-                const route = await calculateRoute(startCoords, endCoords);
-                if (currentReqId !== routeRequestId.current) {
-                    return;
-                }
-                lastAddressKey.current = addressKey;
-                setValue('relocation.distance', route.distanceKm.toFixed(2), { shouldDirty: true, shouldValidate: true });
-                setValue('relocation.travelTime', route.durationHours.toFixed(2), { shouldDirty: true, shouldValidate: true });
-                setValue('relocation.routeAddressKey', addressKey, { shouldDirty: true });
-                setValue('relocation.routeSource', route.source, { shouldDirty: true });
-                setValue('relocation.routeStatus', route.status, { shouldDirty: true });
+            if (!startCoords || !endCoords) {
+                setRouteError('Unable to resolve coordinates for the load or unload address. Please verify the addresses or enter distance manually.');
+                setValue('relocation.routeSource', '', { shouldDirty: true });
+                setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                return;
             }
-        } catch (error) {
+
+            const route = await calculateRoute(startCoords, endCoords);
+            if (currentReqId !== routeRequestId.current) {
+                return;
+            }
+            lastAddressKey.current = addressKey;
+            setRouteError(null);
+            setValue('relocation.distance', route.distanceKm.toFixed(2), { shouldDirty: true, shouldValidate: true });
+            setValue('relocation.travelTime', route.durationHours.toFixed(2), { shouldDirty: true, shouldValidate: true });
+            setValue('relocation.routeAddressKey', addressKey, { shouldDirty: true });
+            setValue('relocation.routeSource', route.source, { shouldDirty: true });
+            setValue('relocation.routeStatus', route.status, { shouldDirty: true });
+        } catch (error: any) {
             console.error('Error calculating distance and time:', error);
+            if (currentReqId === routeRequestId.current) {
+                setRouteError(error?.message || 'Route calculation failed. Please check routing service availability.');
+                setValue('relocation.routeSource', '', { shouldDirty: true });
+                setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+            }
         } finally {
             if (currentReqId === routeRequestId.current) {
                 setIsCalculatingDistance(false);
@@ -618,6 +644,16 @@ useEffect(() => {
                     }
                 }}
             />
+            {(routeError || missingRates.length > 0) && (
+                <div className="mb-3 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+                    {routeError && (
+                        <p className="font-medium">Routing Error: {routeError}</p>
+                    )}
+                    {missingRates.length > 0 && (
+                        <p className="font-medium">Missing Pricing Rate(s): {missingRates.join(', ')}. Configure a package or global standard rate or enter a rate manually.</p>
+                    )}
+                </div>
+            )}
             <RelocationCalculation
                 totalSum={totalSum}
                 priceAgreement={priceAgreement}

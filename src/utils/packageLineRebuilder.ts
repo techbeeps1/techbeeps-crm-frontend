@@ -150,15 +150,24 @@ export function generateTargetLines(options: {
   const isHourlyAgreement = String(priceAgree).toLowerCase().includes('hour');
   const targetLines: TargetLine[] = [];
 
+  const TEST_PACKAGE_RULE_PATTERN = /^(description|dd|test\d*|trans|package)$/i;
+  const isTestPackageRule = (rule: any) => {
+    const desc = String(rule?.description || '').trim();
+    return !desc || TEST_PACKAGE_RULE_PATTERN.test(desc);
+  };
+  const validPackageRules = Array.isArray(packageData?.offers?.rules)
+    ? packageData.offers.rules.filter((r: any) => !isTestPackageRule(r))
+    : [];
+
   const isFixedPackage = packageData && (
     packageData.priceAgree === 'fixed' ||
     packageData.priceAgree === 'fixed_price' ||
-    (packageData.offers?.rules && Array.isArray(packageData.offers.rules) && packageData.offers.rules.length > 0 && !isHourlyAgreement)
+    (validPackageRules.length > 0 && !isHourlyAgreement)
   );
 
-  // If a fixed package with rules is selected, generate package rules
-  const hasPackageRules = Boolean(isFixedPackage && Array.isArray(packageData?.offers?.rules) && packageData.offers.rules.length > 0);
-  if (hasPackageRules && packageData?.offers?.rules) {
+  // If a fixed package with valid rules is selected, generate package rules (A3.1: test rules excluded)
+  const hasPackageRules = Boolean(isFixedPackage && validPackageRules.length > 0);
+  if (hasPackageRules) {
     const replacePlaceholders = (val: any) => {
       if (typeof val !== 'string') return val;
       return val.replace(/{{(.*?)}}/g, (_, key) => {
@@ -166,7 +175,7 @@ export function generateTargetLines(options: {
       });
     };
 
-    packageData.offers.rules.forEach((rule: any, idx: number) => {
+    validPackageRules.forEach((rule: any, idx: number) => {
       const desc = rule.description?.trim() || `Package Rule #${idx + 1}`;
       const resolvedNum = replacePlaceholders(rule.number);
       const resolvedPrice = replacePlaceholders(rule.unitPrice || rule.price);

@@ -584,9 +584,10 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                             />
                             <div className='col-span-1'>
                                 <Checkbox
-                                    {...register(`offer.items.[${index}].enabled`)}
+                                    checked={items?.[index]?.enabled !== false && items?.[index]?.enabled !== 'false'}
+                                    onChange={(e) => setValue(`offer.items.${index}.enabled`, e.target.checked, { shouldDirty: true })}
                                     className="text-blue"
-                                    defaultChecked
+                                    color="primary"
                                 />
                                 <IconButton onClick={() => remove(index)}>
                                     <DeleteIcon className="text-red" />
@@ -596,7 +597,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                     ))}
                     <button
                         type="button"
-                        onClick={() => append({ salesgroup: (salesgroup && salesgroup[0]?._id) || '', description: '', quantity: 1, btw: "21", price: 0, isManual: true, componentId: `manual_${Date.now()}` })}
+                        onClick={() => append({ salesgroup: (salesgroup && salesgroup[0]?._id) || '', description: '', quantity: 1, btw: "21", price: 0, enabled: true, isManual: true, componentId: `manual_${Date.now()}` })}
                         className="bg-blue-500 font-bold text-white px-4 py-2 shadow text-lg hover:bg-black"
                     >
                         + Add Item

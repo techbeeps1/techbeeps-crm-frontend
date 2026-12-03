@@ -20,18 +20,21 @@ const OfferDetail = () => {
   const [activeTabKey, setActiveTabKey] = useState('proposal');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const { Id } = useParams();
   const [notes, setNotes] = useState(null);
   const navigate = useNavigate();
 
   const fetchInvoice = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const response = await axios.get(`${apiPath}/finance/finance/${Id}`);
       const invoiceData = response.data?.finance || response.data;
       setData(invoiceData);
     } catch (error) {
       console.error('Error fetching invoice data:', error);
+      setFetchError(error?.response?.data?.message || error?.message || 'Failed to load quotation details.');
     } finally {
       setLoading(false);
     }
@@ -161,15 +164,28 @@ const OfferDetail = () => {
       {/* Main Content Area */}
       <div className="p-3 sm:p-6 max-w-7xl mx-auto">
         {activeTabKey === 'proposal' && (
-          <>
-            <PricingV3BasisCard
-              quoteId={data?._id}
-              calculationBasis={data?.calculationBasis}
-              marginApproval={data?.marginApproval}
-              onApprovalUpdated={() => fetchInvoice()}
-            />
-            <Offer fetchInvoice={fetchInvoice} data={data} notes={notes} />
-          </>
+          fetchError && !data ? (
+            <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-center">
+              <p className="font-semibold">{fetchError}</p>
+              <button
+                type="button"
+                onClick={() => fetchInvoice()}
+                className="mt-3 px-4 py-1.5 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
+              <PricingV3BasisCard
+                quoteId={data?._id}
+                calculationBasis={data?.calculationBasis}
+                marginApproval={data?.marginApproval}
+                onApprovalUpdated={() => fetchInvoice()}
+              />
+              <Offer fetchInvoice={fetchInvoice} data={data} notes={notes} />
+            </>
+          )
         )}
         
         {activeTabKey === 'activity' && (

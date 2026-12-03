@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -119,6 +120,16 @@ const DropdownUser = () => {
               >
                 <PersonOutlineIcon style={{ fontSize: 18 }} className="text-slate-400 group-hover:text-primary" />
                 <span>My Profile</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/profile#two-factor-auth"
+                onClick={() => setDropdownOpen(false)}
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-primary transition-all"
+              >
+                <LockOutlinedIcon style={{ fontSize: 18 }} className="text-slate-400 group-hover:text-primary" />
+                <span>Two-Factor Auth (2FA)</span>
               </Link>
             </li>
 
