@@ -61,7 +61,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
     }
   };
 
-  const SendInvoice = async (templateId) => {
+  const SendInvoice = async (templateId, cc = '') => {
     setLoading(true);
     let activityData = {
       type: 'offer',
@@ -79,6 +79,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
         {
           Id: Id,
           emailTemplateId: templateId,
+          ...(cc && cc.trim() ? { cc: cc.trim() } : {}),
         },
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -129,7 +130,10 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
   const subTotalNum = Number(data?.subTotal) || 0;
   const totalNum = Number(data?.total) || 0;
   const paidNum = Number(data?.paid) || 0;
-  const balanceDue = Math.max(totalNum - paidNum, 0);
+  const creditedNum = Number(data?.credited) || 0;
+  const balanceDue = (data?.balanceDue !== undefined && !isNaN(Number(data?.balanceDue)))
+    ? Math.max(Number(data.balanceDue), 0)
+    : Math.max(totalNum - paidNum - creditedNum, 0);
   const discountAmount =
     data?.discountedPrice !== undefined
       ? Number(data?.discountedPrice)
@@ -267,9 +271,15 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
           <span className="text-xl font-black text-slate-900 dark:text-white font-mono mt-1 block">
             {formatCurrency(subTotalNum)}
           </span>
-          <span className="text-[11px] text-slate-400 mt-1 block">
-            {isInclusive ? 'Prices include VAT' : 'Before VAT calculation'}
-          </span>
+          {discountAmount > 0 ? (
+            <span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-1 block">
+              Discount: -{formatCurrency(discountAmount)} &rarr; Net: {formatCurrency(Math.max(0, subTotalNum - discountAmount))}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-400 mt-1 block">
+              {isInclusive ? 'Prices include VAT' : 'Before VAT calculation'}
+            </span>
+          )}
         </div>
 
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-5 shadow-xs">
@@ -300,10 +310,15 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
             Amount Paid / Balance
           </span>
-          <div className="flex items-baseline gap-2 mt-1">
+          <div className="flex items-baseline gap-2 mt-1 flex-wrap">
             <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
               {formatCurrency(paidNum)}
             </span>
+            {creditedNum > 0 && (
+              <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                (Credited: {formatCurrency(creditedNum)})
+              </span>
+            )}
             <span className="text-xs text-slate-400 font-medium">
               / Due: {formatCurrency(balanceDue)}
             </span>
@@ -312,7 +327,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
             <div
               className="bg-emerald-500 h-1.5 rounded-full"
               style={{
-                width: `${totalNum > 0 ? Math.min((paidNum / totalNum) * 100, 100) : 0}%`,
+                width: `${totalNum > 0 ? Math.min(((paidNum + creditedNum) / totalNum) * 100, 100) : 0}%`,
               }}
             />
           </div>
@@ -761,6 +776,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
       <InvoicePopup
         type="invoice"
         status={data?.Status}
+        recipientEmail={data?.customer?.email || ''}
         expireDate={data?.statutorySnapshot?.dueDateFormatted || data?.dueDateFormatted || data?.dueDate || data?.expire_date}
         index={data?.index}
         date={data?.date}

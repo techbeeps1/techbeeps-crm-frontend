@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState, useMemo } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -82,8 +82,8 @@ const NewInvoice = () => {
         name: 'items',
     });
 
-    const watchedItems = watch('items');
-    const discountPercentage = watch('discount') || 0;
+    const watchedItems = useWatch({ control, name: 'items' }) || [];
+    const discountPercentage = useWatch({ control, name: 'discount' }) || 0;
     const selectedTemplate = watch('financialTemplate') || '';
     const selectedCustomerId = watch('customer') || '';
     const selectedPackageId = watch('package') || '';
@@ -93,14 +93,12 @@ const NewInvoice = () => {
         return (customerList || []).find((c) => c._id === selectedCustomerId);
     }, [customerList, selectedCustomerId]);
 
-    // Financial Calculations (Authoritative EXEC-20 Engine)
-    const calcResult = useMemo(() => {
-        return calculateCommercialTotals({
-            items: watchedItems || [],
-            vat: vatSelected,
-            discount: discountPercentage,
-        });
-    }, [watchedItems, vatSelected, discountPercentage]);
+    // Financial Calculations (Authoritative EXEC-20 Engine - live on every keystroke)
+    const calcResult = calculateCommercialTotals({
+        items: watchedItems || [],
+        vat: vatSelected,
+        discount: discountPercentage,
+    });
 
     const subtotal = calcResult.subTotal;
     const discountAmount = calcResult.discountedPrice;
@@ -319,7 +317,12 @@ const NewInvoice = () => {
                     price: Number(rule.unitPrice) || Number(rule.price) || 0,
                 };
             });
-            replace(formattedItems);
+            const hasManualLines = Array.isArray(watchedItems) && watchedItems.some(
+                (i) => (i?.description || '').trim() !== '' || Number(i?.price) > 0
+            );
+            if (!hasManualLines || window.confirm('Applying this package will replace your current manual line items. Continue?')) {
+                replace(formattedItems);
+            }
         }
 
         setPackageAutofilled(true);
@@ -1326,7 +1329,7 @@ const NewInvoice = () => {
                                             TOTAL DUE
                                         </span>
                                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white border border-white/15">
-                                            {vatSelected === 'inclusive' ? 'Incl. BTW' : 'Excl. BTW'}
+                                            Incl. BTW
                                         </span>
                                     </div>
                                     <div className="flex items-baseline justify-between pt-1">

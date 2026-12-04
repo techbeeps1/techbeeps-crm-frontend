@@ -508,6 +508,10 @@ const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) =
     }
 
     const activeStepObj = STEPS.find((s) => s.id === selectedForm) || STEPS[0];
+    if (invoicedMoments.has(activeStepObj.type)) {
+      toast.error(`"${activeStepObj.label}" has already been invoiced for this job.`);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -586,6 +590,9 @@ const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) =
         job: job?._id,
         jobinput: extraFieldValues,
         type: activeStepObj.type, // "Acceptance of offer", "Start job", "Storage loaded", "After last appointment"
+        invoiceMoment: activeStepObj.type,
+        invoiceSharePercent: jobContractTotal > 0 ? Number(((total / jobContractTotal) * 100).toFixed(2)) : undefined,
+        invoiceFixedAmount: total,
       };
 
       const idempotencyKey = `inv_job_${job?._id || 'direct'}_${activeStepObj?.id || 'action'}_${Date.now()}`;
@@ -653,6 +660,23 @@ const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) =
 
   const activeStepConfig = STEPS.find((s) => s.id === selectedForm);
 
+  // X-05: Track already-invoiced moments, invoiced %, fixed amount & remainder for this job
+  const activeJobInvoices = (job?.invoice || []).filter(
+    (inv: any) => !['cancelled', 'credited', 'void'].includes(String(inv?.Status || '').toLowerCase())
+  );
+  const invoicedMoments = new Set<string>(
+    activeJobInvoices
+      .map((inv: any) => String(inv?.invoiceMoment || inv?.type || '').trim())
+      .filter(Boolean)
+  );
+  const acceptedOffer =
+    (job?.offer || []).find((o: any) => String(o?.Status || '').toLowerCase() === 'accepted') ||
+    job?.offer?.[0];
+  const jobContractTotal = Number(acceptedOffer?.total) || 0;
+  const alreadyInvoicedAmount = activeJobInvoices.reduce((sum: number, inv: any) => sum + (Number(inv?.total) || 0), 0);
+  const alreadyInvoicedPct = jobContractTotal > 0 ? Math.min(100, (alreadyInvoicedAmount / jobContractTotal) * 100) : 0;
+  const remainderAmount = Math.max(0, jobContractTotal - alreadyInvoicedAmount);
+
   return (
     <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-5 md:p-6 shadow-xs space-y-6">
       {/* Header Bar */}
@@ -681,34 +705,67 @@ const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) =
         </button>
       </div>
 
+      {/* Job Invoicing Progress (Invoiced %, Fixed Amount & Remainder) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 p-3.5 text-xs">
+        <div>
+          <span className="text-slate-400 font-semibold block">Invoiced Amount</span>
+          <span className="font-bold text-slate-900 dark:text-white font-mono">
+            {formatCurrency(alreadyInvoicedAmount)} {jobContractTotal > 0 ? `(${alreadyInvoicedPct.toFixed(1)}%)` : ''}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 font-semibold block">Accepted Quote Total</span>
+          <span className="font-bold text-slate-900 dark:text-white font-mono">
+            {formatCurrency(jobContractTotal)}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 font-semibold block">Remaining to Invoice</span>
+          <span className="font-bold text-primary font-mono">
+            {formatCurrency(remainderAmount)}
+          </span>
+        </div>
+      </div>
+
       {/* Step Selector Cards (The 4 Workflow Stages) - Works as Toggle */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {STEPS.map((step) => {
           const isSelected = selectedForm === step.id;
+          const isAlreadyInvoiced = invoicedMoments.has(step.type);
           return (
             <div
               key={step.id}
-              onClick={() => handleStageToggle(step.id)}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center gap-3.5 select-none relative overflow-hidden ${isSelected
-                ? 'bg-primary/10 border-primary shadow-sm text-primary dark:text-white ring-2 ring-primary/40'
-                : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+              onClick={() => {
+                if (isAlreadyInvoiced) {
+                  toast.info(`"${step.label}" has already been invoiced for this job.`);
+                  return;
+                }
+                handleStageToggle(step.id);
+              }}
+              className={`p-4 rounded-xl border transition-all flex items-center gap-3.5 select-none relative overflow-hidden ${isAlreadyInvoiced
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 cursor-not-allowed opacity-80'
+                : isSelected
+                  ? 'bg-primary/10 border-primary shadow-sm text-primary dark:text-white ring-2 ring-primary/40 cursor-pointer'
+                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 cursor-pointer'
                 }`}
             >
-              {isSelected && (
+              {isSelected && !isAlreadyInvoiced && (
                 <div className="absolute top-0 right-0 w-2 h-full bg-primary" />
               )}
               <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${isSelected
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'bg-white dark:bg-boxdark text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-strokedark'
+                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${isAlreadyInvoiced
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : isSelected
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-white dark:bg-boxdark text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-strokedark'
                   }`}
               >
                 {step.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <span className="text-xs font-bold block truncate">{step.label}</span>
-                <span className="text-[10px] text-slate-400 block font-medium mt-0.5">
-                  {isSelected ? 'Selected (Click to close)' : 'Click to configure'}
+                <span className="text-[10px] block font-medium mt-0.5 text-slate-400">
+                  {isAlreadyInvoiced ? '✓ Already Invoiced' : (isSelected ? 'Selected (Click to close)' : 'Click to configure')}
                 </span>
               </div>
             </div>

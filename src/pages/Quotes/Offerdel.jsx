@@ -68,7 +68,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
     }
   };
 
-  const SendInvoice = async (templateId) => {
+  const SendInvoice = async (templateId, cc = '') => {
     if (!Id) return;
     setLoading(true);
     const activityData = {
@@ -84,6 +84,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
       const response = await axios.post(`${apiPath}/finance/send`, {
         Id: Id,
         emailTemplateId: templateId,
+        ...(cc && cc.trim() ? { cc: cc.trim() } : {}),
       });
       setOpenPopup(false);
       if (response.status === 200) {
@@ -367,6 +368,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
         <InvoicePopup
           type={'quote'}
           status={data?.Status}
+          recipientEmail={data?.customer?.email || ''}
           index={data?.index}
           date={data?.date}
           expireDate={data?.expire_date}
@@ -583,9 +585,15 @@ const Offer = ({ data, notes, fetchInvoice }) => {
           <span className="text-xl font-extrabold text-slate-900 dark:text-white mt-1 block font-mono">
             {formatCurrency(subTotalNum)}
           </span>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
-            {isInclusive ? 'Prices include VAT' : 'Before VAT calculation'}
-          </span>
+          {discountAmount > 0 ? (
+            <span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold mt-0.5 block">
+              Discount: -{formatCurrency(discountAmount)} &rarr; Net: {formatCurrency(discountedSubtotal)}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-400 mt-0.5 block">
+              {isInclusive ? 'Prices include VAT' : 'Before VAT calculation'}
+            </span>
+          )}
         </div>
 
         <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800">

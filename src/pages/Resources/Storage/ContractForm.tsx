@@ -28,9 +28,11 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
     const invoicingStartDate = watch('invoicingStartDate');
 
     useEffect(() => {
-        setInvoicePeriod(storageData?.invoicePeriod || 'Monthly');
-        setVatOption(storageData?.includingVat || "Including VAT");
-        setInvoicePerVolume(storageData?.invoicePerVolume || false);
+        if (!storageData) return;
+        setInvoicePeriod(storageData?.invoicingPeriod || storageData?.invoicePeriod || 'Monthly');
+        setVatOption(storageData?.includingVat || 'Including VAT');
+        setStorageOption(storageData?.billStorageInAdvance || 'In advance');
+        setInvoicePerVolume(Boolean(storageData?.invoicePerVolume));
         reset({ 
             vatPercentage: storageData?.vatPercentage,
             price: storageData?.price,
@@ -40,7 +42,7 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
             invoicingStartDate: storageData?.invoicingStartDate ? new Date(storageData.invoicingStartDate) : '',
             lastInvoicedDate: storageData?.lastInvoicedDate ? new Date(storageData.lastInvoicedDate) : ''
         });
-    }, [reset, storageData]);
+    }, [reset, storageData, open]);
 
     const onSubmit = (data: any) => {
         let finalData = {
@@ -61,7 +63,6 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
             if (response.status === 201 || response.status === 200) {
                 handler();
                 setOpen(false);
-                reset();
             }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || "Something went wrong. Please try again.";

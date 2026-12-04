@@ -108,7 +108,13 @@ const LoadingandUnloadingForm: React.FC<any> = ({ handler, storageData }) => {
                 setOpen(false);
             }
         } catch (error: any) {
-            const errorMessage = error.response?.data?.error || error.response?.data?.message || "Something went wrong. Please try again.";
+            if (error.response?.status === 409 && error.response?.data?.requiresConfirmation && !formData.confirmOverload) {
+                if (window.confirm(error.response.data.message || 'Storage unit capacity exceeded (>100%). Proceed anyway?')) {
+                    return storageHandlers({ ...formData, confirmOverload: true });
+                }
+                return;
+            }
+            const errorMessage = error.response?.data?.message || error.response?.data?.error || "Something went wrong. Please try again.";
             alert(errorMessage);
         } finally {
             setLoading(false);

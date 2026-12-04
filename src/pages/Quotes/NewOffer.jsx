@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import KeyboardBackspaceIcon from '@mui/icons-material/KeyboardBackspace';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -60,8 +60,8 @@ const NewOffer = ({ display, job, onclose }) => {
     name: 'items',
   });
 
-  const items = watch('items') || [];
-  const discountPercentage = watch('discount') || 0;
+  const items = useWatch({ control, name: 'items' }) || [];
+  const discountPercentage = useWatch({ control, name: 'discount' }) || 0;
   const selectedTemplate = watch('financialTemplate') || '';
   const selectedCustomerValue = watch('customer') || '';
 

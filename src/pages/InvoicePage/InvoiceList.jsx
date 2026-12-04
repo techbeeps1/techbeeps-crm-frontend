@@ -406,6 +406,13 @@ const InvoiceList = ({ customerId }) => {
                         <div className="font-bold text-slate-900 font-mono text-xs">
                           {formatCurrency(item.total || 0)}
                         </div>
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          Due: {formatCurrency(
+                            item.balanceDue !== undefined && !isNaN(Number(item.balanceDue))
+                              ? Math.max(0, Number(item.balanceDue))
+                              : Math.max(0, (Number(item.total) || 0) - (Number(item.paid) || 0) - (Number(item.credited) || 0))
+                          )}
+                        </div>
                       </td>
 
                       {/* STATUS */}
