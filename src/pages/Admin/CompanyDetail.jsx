@@ -38,25 +38,27 @@ const CompanySettings = () => {
   useEffect(() => {
     const fetchCountries = async () => {
       try {
-        const res = await fetch(`${apiPath}/api/sale_group?type=country`);
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setCountryList(data);
+        const res = await axios.get(`${apiPath}/api/sale_group?type=country`, { withCredentials: true });
+        if (Array.isArray(res.data)) {
+          setCountryList(res.data);
+          const curCountry = watch('companyCountry');
+          if (curCountry) {
+            setValue('companyCountry', curCountry);
+          }
         }
       } catch (e) {
         console.error('Failed to fetch countries:', e);
       }
     };
     fetchCountries();
-  }, []);
+  }, [setValue, watch]);
 
   useEffect(() => {
     const fetchCompanyDetails = async () => {
       setLoading(true);
       try {
-        const response = await fetch(`${apiPath}/api/company-details`);
-        const data = await response.json();
-        reset(data);
+        const res = await axios.get(`${apiPath}/api/company-details`, { withCredentials: true });
+        reset(res.data);
       } catch (error) {
         console.error('Error fetching company details:', error);
         notifyError(error.message);
