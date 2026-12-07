@@ -59,7 +59,7 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
         await axios.post(`${apiPath}/invoice/update/${Id}`, payload);
       }
       if (data.sendImmediately && typeof SendInvoice === 'function') {
-        const tplId = status === 'Sent' ? settings?.emailTemplates?.invoiceReminder : settings?.emailTemplates?.invoice;
+        const tplId = settings?.emailTemplates?.invoice;
         await SendInvoice(tplId, data.additionalEmails || '');
       } else {
         onClose();
@@ -82,7 +82,7 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
         await axios.post(`${apiPath}/finance/update/${Id}`, payload);
       }
       if (data.sendImmediately && typeof SendInvoice === 'function') {
-        const tplId = status === 'Sent' ? settings?.emailTemplates?.quoteReminders : settings?.emailTemplates?.quote;
+        const tplId = settings?.emailTemplates?.quote;
         await SendInvoice(tplId, data.additionalEmails || '');
       } else {
         onClose();
