@@ -371,7 +371,7 @@ const InvoiceList = ({ customerId }) => {
                     >
                       {/* NUMBER */}
                       <td className="py-3.5 px-4 font-semibold text-xs text-slate-500">
-                        #{item?.index || index + 1}
+                        {item?.index ? `#${item.index}` : <span className="italic text-slate-400">Draft</span>}
                       </td>
 
                       {/* NAME with Avatar */}

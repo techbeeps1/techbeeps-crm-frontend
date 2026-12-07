@@ -15,12 +15,22 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
+import { toast } from 'react-toastify';
 import { EmailContext } from '../../EmailProvider/EmailContext';
 import DatePickerComponent from '../../common/Datepicker';
 import { formatDateOnly } from '../../utils/timezoneUtil';
 
 const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDate, status, recipientEmail = '' }) => {
   const formattedDate = date ? formatDateOnly(date, 'YYYY-MM-DD') : '';
+  const formattedExpireDate = expireDate ? formatDateOnly(expireDate, 'YYYY-MM-DD') : '';
+  const statusLower = String(status || '').trim().toLowerCase();
+  const isFinalizedInvoice =
+    type !== 'quote' &&
+    ['sent', 'paid', 'partially paid', 'partially_paid', 'completed', 'overdue'].includes(statusLower);
+  const isLockedQuote =
+    type === 'quote' &&
+    ['sent', 'accepted', 'rejected', 'declined', 'revoked', 'superseded'].includes(statusLower);
+
   const {
     control,
     handleSubmit,
@@ -40,12 +50,14 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
 
   const handleInvoice = async (data) => {
     try {
-      const payload = {
-        date: data.date,
-        dueDate: data.expire_date || data.dueDate,
-        expire_date: data.expire_date || data.dueDate,
-      };
-      await axios.post(`${apiPath}/invoice/update/${Id}`, payload);
+      if (!isFinalizedInvoice) {
+        const payload = {
+          date: data.date,
+          dueDate: data.expire_date || data.dueDate,
+          expire_date: data.expire_date || data.dueDate,
+        };
+        await axios.post(`${apiPath}/invoice/update/${Id}`, payload);
+      }
       if (data.sendImmediately && typeof SendInvoice === 'function') {
         const tplId = status === 'Sent' ? settings?.emailTemplates?.invoiceReminder : settings?.emailTemplates?.invoice;
         await SendInvoice(tplId, data.additionalEmails || '');
@@ -54,16 +66,21 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
       }
     } catch (error) {
       console.error('Error updating invoice:', error);
+      toast.error(error?.response?.data?.message || error?.response?.data?.msg || error.message || 'Failed to send invoice');
     }
   };
   const handleQuote = async (data) => {
     try {
-      const payload = {
-        date: data.date,
-        dueDate: data.expire_date || data.dueDate,
-        expire_date: data.expire_date || data.dueDate,
-      };
-      await axios.post(`${apiPath}/finance/update/${Id}`, payload);
+      const nextExpire = data.expire_date ? formatDateOnly(data.expire_date, 'YYYY-MM-DD') : '';
+      const datesChanged = (data.date && data.date !== formattedDate) || (nextExpire && nextExpire !== formattedExpireDate);
+      if (!isLockedQuote && datesChanged) {
+        const payload = {
+          date: data.date,
+          dueDate: data.expire_date || data.dueDate,
+          expire_date: data.expire_date || data.dueDate,
+        };
+        await axios.post(`${apiPath}/finance/update/${Id}`, payload);
+      }
       if (data.sendImmediately && typeof SendInvoice === 'function') {
         const tplId = status === 'Sent' ? settings?.emailTemplates?.quoteReminders : settings?.emailTemplates?.quote;
         await SendInvoice(tplId, data.additionalEmails || '');
@@ -72,13 +89,14 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
       }
     } catch (error) {
       console.error('Error updating quote:', error);
+      toast.error(error?.response?.data?.message || error?.response?.data?.msg || error.message || 'Failed to send quotation');
     }
   };
 
   useEffect(() => {
     setValue('date', formattedDate);
-    setValue('expire_date', expireDate ? formatDateOnly(expireDate, 'YYYY-MM-DD') : "");
-  }, [date, expireDate, formattedDate]);
+    setValue('expire_date', formattedExpireDate);
+  }, [date, expireDate, formattedDate, formattedExpireDate, setValue]);
 
 
   const onSubmit = (data) => {
@@ -141,6 +159,7 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
               label="Expiry date"
               rules={{ required: "Expiry date is required" }}
               errors={errors}
+              disabled={isFinalizedInvoice || isLockedQuote}
               minDate={new Date()}
             />
             <Controller

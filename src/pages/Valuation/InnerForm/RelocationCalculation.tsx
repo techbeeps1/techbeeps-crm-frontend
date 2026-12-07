@@ -407,15 +407,48 @@ const RelocationCalculation: React.FC<any> = ({
                   name="relocation.movers"
                   control={control}
                   defaultValue="2"
-                  render={({ field }) => (
-                    <input
-                      {...field}
-                      type="number"
-                      min={0}
-                      placeholder="Number of movers"
-                      className="w-full rounded-[5px] border border-slate-300 bg-slate-50 px-4 py-3 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
-                    />
-                  )}
+                  rules={{
+                    validate: (val: any) => {
+                      if (val === '' || val === undefined || val === null) {
+                        return 'Number of movers is required';
+                      }
+                      const num = Number(val);
+                      if (!Number.isFinite(num) || num < 1) {
+                        return 'Number of movers must be at least 1 (zero is not allowed).';
+                      }
+                      return true;
+                    },
+                  }}
+                  render={({ field, fieldState }) => {
+                    const rawVal = field.value;
+                    const numVal = Number(rawVal);
+                    const liveInvalid =
+                      rawVal !== '' &&
+                      rawVal !== undefined &&
+                      rawVal !== null &&
+                      (!Number.isFinite(numVal) || numVal < 1);
+                    const errMsg =
+                      fieldState?.error?.message ||
+                      (liveInvalid ? 'Number of movers must be at least 1 (zero is not allowed).' : '');
+                    return (
+                      <div>
+                        <input
+                          {...field}
+                          type="number"
+                          min={1}
+                          placeholder="Number of movers"
+                          className={`w-full rounded-[5px] border px-4 py-3 outline-none transition-all focus:bg-white focus:ring-4 ${
+                            errMsg
+                              ? 'border-rose-500 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-100'
+                              : 'border-slate-300 bg-slate-50 focus:border-blue-500 focus:ring-blue-100'
+                          }`}
+                        />
+                        {errMsg && (
+                          <p className="mt-1.5 text-xs font-semibold text-rose-600">{errMsg}</p>
+                        )}
+                      </div>
+                    );
+                  }}
                 />
               </div>
             </div>

@@ -773,9 +773,17 @@ const NewInvoice = () => {
                                                 <input
                                                     {...register(`jobinput_${field.name}`, {
                                                         required: isRequired ? `${field.label} is required` : false,
+                                                        validate: isMoverField
+                                                            ? (val) => {
+                                                                if (val === '' || val === undefined || val === null) return true;
+                                                                const n = Number(val);
+                                                                return (Number.isFinite(n) && n >= 1) || 'Number of movers must be at least 1 (zero is not allowed).';
+                                                            }
+                                                            : undefined,
                                                     })}
                                                     placeholder={field.label}
-                                                    type={field.type || 'text'}
+                                                    type={isMoverField ? 'number' : (field.type || 'text')}
+                                                    min={isMoverField ? 1 : undefined}
                                                     className="w-full p-2.5 rounded-xl border border-slate-200/80 dark:border-strokedark bg-white dark:bg-boxdark text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
                                                 />
                                                 {errors[`jobinput_${field.name}`] && (

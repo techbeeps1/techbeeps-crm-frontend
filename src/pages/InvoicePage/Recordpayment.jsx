@@ -19,6 +19,8 @@ import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import RotateLeftIcon from '@mui/icons-material/RotateLeft';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import SendIcon from '@mui/icons-material/Send';
 import { apiPath } from '../../../apiPath';
 import Loader from '../../common/Loader';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
@@ -33,6 +35,7 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
   const [isCreditModalOpen, setCreditModalOpen] = useState(false);
   const [isReverseModalOpen, setReverseModalOpen] = useState(false);
   const [selectedPaymentForReversal, setSelectedPaymentForReversal] = useState(null);
+  const [actionLoadingId, setActionLoadingId] = useState(null);
   const [reversalReason, setReversalReason] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -277,6 +280,57 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
     }
   };
 
+  const handleDownloadLedgerPdf = async (item) => {
+    if (!item?._id) return;
+    const isCreditNote = item.type === 'credit_note';
+    const segment = isCreditNote ? 'credit-note' : 'reversal';
+    const docNum = isCreditNote
+      ? (item.creditNoteIndex || `CN-${String(item._id).slice(-6).toUpperCase()}`)
+      : (item.reversalIndex || `REV-${String(item._id).slice(-6).toUpperCase()}`);
+    setActionLoadingId(item._id);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${apiPath}/api/${segment}/${item._id}/pdf`, {
+        responseType: 'blob',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${isCreditNote ? 'CreditNote' : 'Reversal'}_${docNum.replace(/[\/\\]/g, '_')}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success(`${isCreditNote ? 'Credit Note' : 'Reversal'} PDF downloaded`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Failed to download PDF');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleSendLedgerEmail = async (item) => {
+    if (!item?._id) return;
+    const isCreditNote = item.type === 'credit_note';
+    const segment = isCreditNote ? 'credit-note' : 'reversal';
+    setActionLoadingId(item._id);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.post(
+        `${apiPath}/api/${segment}/${item._id}/send`,
+        {},
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      toast.success(response.data?.message || `${isCreditNote ? 'Credit Note' : 'Reversal'} email sent!`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Failed to send email');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
   // Filter payments by search query
   const filteredPayments = useMemo(() => {
     if (!searchTerm.trim()) return paymentsList;
@@ -285,6 +339,8 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
       (p) =>
         p.paymentMode?.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q) ||
+        p.creditNoteIndex?.toLowerCase().includes(q) ||
+        p.reversalIndex?.toLowerCase().includes(q) ||
         p.creditNoteNumber?.toLowerCase().includes(q) ||
         p.type?.toLowerCase().includes(q) ||
         String(p.amount).includes(q) ||
@@ -308,10 +364,11 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
     }
 
     if (type === 'reversal') {
+      const revNum = item.reversalIndex;
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
           <RotateLeftIcon style={{ fontSize: 14 }} />
-          <span>Reversal</span>
+          <span>Reversal {revNum ? `(${revNum})` : ''}</span>
         </span>
       );
     }
@@ -591,6 +648,31 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
                               <span>Reverse</span>
                             </button>
                           </Tooltip>
+                        ) : (item.type === 'credit_note' || item.type === 'reversal') ? (
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <Tooltip title={`Download ${item.type === 'credit_note' ? 'Credit Note' : 'Reversal'} PDF`} arrow>
+                              <button
+                                type="button"
+                                disabled={actionLoadingId === item._id}
+                                onClick={() => handleDownloadLedgerPdf(item)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                <PictureAsPdfIcon style={{ fontSize: 13 }} />
+                                <span>PDF</span>
+                              </button>
+                            </Tooltip>
+                            <Tooltip title={`Email ${item.type === 'credit_note' ? 'Credit Note' : 'Reversal'} to customer`} arrow>
+                              <button
+                                type="button"
+                                disabled={actionLoadingId === item._id}
+                                onClick={() => handleSendLedgerEmail(item)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-primary hover:bg-primary/10 border border-primary/30 transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                <SendIcon style={{ fontSize: 13 }} />
+                                <span>Email</span>
+                              </button>
+                            </Tooltip>
+                          </div>
                         ) : (
                           <span className="text-slate-400 text-xs">—</span>
                         )}

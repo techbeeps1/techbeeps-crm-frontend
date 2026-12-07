@@ -837,7 +837,9 @@ const EditInvoice = () => {
                                     Template Custom Inputs
                                 </h5>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    {inputFields.map((field, index) => (
+                                    {inputFields.map((field, index) => {
+                                        const isMoverField = field.name === 'movers' || (field.label || '').toLowerCase().includes('mover');
+                                        return (
                                         <div key={index}>
                                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                                 {field.label} {field.required && <span className="text-rose-500">*</span>}
@@ -845,9 +847,17 @@ const EditInvoice = () => {
                                             <input
                                                 {...register(`jobinput_${field.name}`, {
                                                     required: field.required ? `${field.label} is required` : false,
+                                                    validate: isMoverField
+                                                        ? (val) => {
+                                                            if (val === '' || val === undefined || val === null) return true;
+                                                            const n = Number(val);
+                                                            return (Number.isFinite(n) && n >= 1) || 'Number of movers must be at least 1 (zero is not allowed).';
+                                                        }
+                                                        : undefined,
                                                 })}
                                                 placeholder={field.label}
-                                                type={field.type || 'text'}
+                                                type={isMoverField ? 'number' : (field.type || 'text')}
+                                                min={isMoverField ? 1 : undefined}
                                                 className="w-full p-2.5 rounded-xl border border-slate-200/80 dark:border-strokedark bg-white dark:bg-boxdark text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
                                             />
                                             {errors[`jobinput_${field.name}`] && (
@@ -856,7 +866,8 @@ const EditInvoice = () => {
                                                 </p>
                                             )}
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
