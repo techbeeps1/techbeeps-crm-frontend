@@ -1,5 +1,20 @@
 import axios from 'axios';
 
+let lastCorrelationId: string | null = null;
+
+export function generateCorrelationId(): string {
+  const id =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'cid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+  lastCorrelationId = id;
+  return id;
+}
+
+export function getLastCorrelationId(): string | null {
+  return lastCorrelationId;
+}
+
 /**
  * Determines whether a given request URL targets an internal CRM backend service.
  * Returns true for relative URLs, same-origin calls, and configured CRM API hosts.
@@ -99,11 +114,9 @@ axios.interceptors.request.use((config) => {
 
   // Internal CRM requests: Inject X-Correlation-ID for end-to-end tracing
   if (!config.headers['X-Correlation-ID']) {
-    const id =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : 'cid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
-    config.headers['X-Correlation-ID'] = id;
+    config.headers['X-Correlation-ID'] = generateCorrelationId();
+  } else {
+    lastCorrelationId = String(config.headers['X-Correlation-ID']);
   }
 
   // Strip empty/placeholder Bearer headers (e.g., "Bearer null" from legacy callers) so cookie auth works cleanly
@@ -127,6 +140,7 @@ axios.interceptors.response.use(
       error.config?.headers?.['X-Correlation-ID'];
     if (correlationId) {
       error.correlationId = correlationId;
+      lastCorrelationId = String(correlationId);
     }
     return Promise.reject(error);
   }

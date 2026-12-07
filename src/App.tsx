@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState, useContext } from 'react';
-import { Route, Routes, Navigate } from 'react-router-dom';
+import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import { Toaster } from 'react-hot-toast';
 import Loader from './common/Loader';
 import routes from './routes';
@@ -62,6 +63,7 @@ const ProtectedRoute = ({
 };
 
 function App() {
+  const location = useLocation();
   const [loading, setLoading] = useState<boolean>(true);
   const [token, setToken] = useState<boolean>(false);
 
@@ -106,6 +108,7 @@ function App() {
             containerClassName="overflow-auto"
           />
           <ToastContainer />
+          <ErrorBoundary resetKey={location.pathname + location.search}>
           <Routes>
             {token ? (
               <>
@@ -148,6 +151,7 @@ function App() {
             <Route path="/quotes/accept/:invoiceId" element={<AcceptQuotation />} />
             <Route path="/thankyou" element={<ThankYouPage />} />
           </Routes>
+          </ErrorBoundary>
         </>
       )}
     </NetworkStatusProvider>

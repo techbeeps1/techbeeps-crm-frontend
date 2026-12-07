@@ -1,11 +1,13 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { generateCorrelationId, getLastCorrelationId } from '../../utils/correlationUtil';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
   fallbackMessage?: string;
+  resetKey?: string | number;
   onReset?: () => void;
 }
 
@@ -13,6 +15,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
   errorInfo: ErrorInfo | null;
+  correlationId: string | null;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -22,23 +25,40 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       hasError: false,
       error: null,
       errorInfo: null,
+      correlationId: null,
     };
   }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
-    return { hasError: true, error };
+    const correlationId = (error as any)?.correlationId || getLastCorrelationId() || generateCorrelationId();
+    return { hasError: true, error, correlationId };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[ErrorBoundary caught error]:', error, errorInfo);
-    this.setState({ error, errorInfo });
+    const correlationId =
+      this.state.correlationId ||
+      (error as any)?.correlationId ||
+      getLastCorrelationId() ||
+      generateCorrelationId();
+    console.error(`[ErrorBoundary][correlationId=${correlationId}]`, {
+      error,
+      errorInfo,
+      route: typeof window !== 'undefined' ? window.location.pathname : '',
+    });
+    this.setState({ error, errorInfo, correlationId });
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null, errorInfo: null, correlationId: null });
+    }
   }
 
   handleReset = () => {
     if (this.props.onReset) {
       this.props.onReset();
     }
-    this.setState({ hasError: false, error: null, errorInfo: null });
+    this.setState({ hasError: false, error: null, errorInfo: null, correlationId: null });
   };
 
   render() {
@@ -69,6 +89,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md mx-auto leading-relaxed">
               {this.state.error?.message || fallbackMessage}
             </p>
+            {this.state.correlationId && (
+              <p className="mt-2 text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                Reference ID: {this.state.correlationId}
+              </p>
+            )}
           </div>
 
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">

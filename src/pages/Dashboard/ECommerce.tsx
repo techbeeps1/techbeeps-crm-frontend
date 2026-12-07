@@ -18,6 +18,7 @@ import CampaignIcon from '@mui/icons-material/Campaign';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
+import { formatLoadedMetric } from '../../hooks/useAsyncData';
 
 interface JobItem {
   _id: string;
@@ -308,7 +309,11 @@ const ECommerce = () => {
                   Total Invoiced
                 </p>
                 <h4 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-                  {loading ? '...' : fmtCurrency(kpiData?.financials?.totalInvoiced)}
+                  {formatLoadedMetric(kpiData?.financials?.totalInvoiced, {
+                    loading,
+                    error: fetchError || !kpiData?.financials,
+                    formatter: (v) => fmtCurrency(v),
+                  })}
                 </h4>
               </div>
               <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-inner">
@@ -332,7 +337,11 @@ const ECommerce = () => {
                   Revenue Collected
                 </p>
                 <h4 className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                  {loading ? '...' : fmtCurrency(kpiData?.financials?.totalPaid)}
+                  {formatLoadedMetric(kpiData?.financials?.totalPaid, {
+                    loading,
+                    error: fetchError || !kpiData?.financials,
+                    formatter: (v) => fmtCurrency(v),
+                  })}
                 </h4>
               </div>
               <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
@@ -358,7 +367,11 @@ const ECommerce = () => {
                   Outstanding Receivables
                 </p>
                 <h4 className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-                  {loading ? '...' : fmtCurrency(kpiData?.financials?.totalOutstanding)}
+                  {formatLoadedMetric(kpiData?.financials?.totalOutstanding, {
+                    loading,
+                    error: fetchError || !kpiData?.financials,
+                    formatter: (v) => fmtCurrency(v),
+                  })}
                 </h4>
               </div>
               <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
@@ -382,7 +395,11 @@ const ECommerce = () => {
                   Lead Conversion Rate
                 </p>
                 <h4 className="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">
-                  {loading ? '...' : `${kpiData?.crm?.conversionRatePercentage ?? 0}%`}
+                  {formatLoadedMetric(kpiData?.crm?.conversionRatePercentage, {
+                    loading,
+                    error: fetchError || !kpiData?.crm,
+                    formatter: (v) => `${v}%`,
+                  })}
                 </h4>
               </div>
               <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-inner">

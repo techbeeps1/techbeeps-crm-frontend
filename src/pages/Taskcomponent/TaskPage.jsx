@@ -73,7 +73,7 @@ export const getLocalDateString = (dateInput) => {
 
 const TaskPage = ({ jobId }) => {
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isEditModalOpen, setEditModalOpen] = useState(false);
@@ -165,6 +165,7 @@ const TaskPage = ({ jobId }) => {
 
   const handleAlltask = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const token = localStorage.getItem('token');
       const response = await axios.get(
@@ -879,6 +880,25 @@ const TaskPage = ({ jobId }) => {
                       </tr>
                     );
                   })
+                ) : loading ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-slate-500 text-xs font-medium">
+                      Loading tasks...
+                    </td>
+                  </tr>
+                ) : fetchError ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-xs">
+                      <p className="text-rose-600 font-semibold mb-2">{fetchError}</p>
+                      <button
+                        type="button"
+                        onClick={handleAlltask}
+                        className="px-3.5 py-1.5 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
                 ) : (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
