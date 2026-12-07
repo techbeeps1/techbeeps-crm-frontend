@@ -842,8 +842,17 @@ const Editoffer = ({ display, offer, onclose }) => {
                   />
                 </div>
 
-                {/* Remove button */}
-                <div className="col-span-1 md:col-span-1 text-right md:text-center">
+                {/* Optional + Remove button */}
+                <div className="col-span-1 md:col-span-1 flex items-center justify-end md:justify-center gap-1.5">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Allow customer to toggle this line on/off">
+                    <input
+                      type="checkbox"
+                      aria-label={`Item ${index + 1} Optional`}
+                      className="rounded border-slate-300 text-primary focus:ring-primary/20 cursor-pointer"
+                      {...register(`items.${index}.isOptional`)}
+                    />
+                    <span>Opt</span>
+                  </label>
                   <button
                     type="button"
                     onClick={() => remove(index)}
@@ -869,6 +878,8 @@ const Editoffer = ({ display, offer, onclose }) => {
                 quantity: 1,
                 btw: '',
                 price: 0,
+                isOptional: false,
+                enabled: true,
               })
             }
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 border-2 border-dashed border-primary/40 text-primary hover:bg-primary/5 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all"

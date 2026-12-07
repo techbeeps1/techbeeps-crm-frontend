@@ -695,7 +695,7 @@ export function TaskPlanningCalendar({
                     </div>
                     <div className="flex items-center gap-3 text-xs font-bold text-slate-800 dark:text-white mt-0.5 flex-wrap">
                       {customerName && (
-                        <span className="capitalize">{customerName}</span>
+                        <span>{customerName}</span>
                       )}
                       {customerMobile && (
                         <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">

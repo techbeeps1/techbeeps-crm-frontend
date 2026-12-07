@@ -389,7 +389,7 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                                             {initials}
                                                         </div>
                                                         <div>
-                                                            <div className="font-semibold text-slate-800 group-hover:text-primary transition-colors capitalize">
+                                                            <div className="font-semibold text-slate-800 group-hover:text-primary transition-colors">
                                                                 {item?.customer?.firstName 
                                                                     ? `${item.customer.firstName} ${item.customer.lastName || ''}`
                                                                     : `${item?.storageCode} (${item?.storageType})`}

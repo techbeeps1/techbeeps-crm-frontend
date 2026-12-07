@@ -562,7 +562,7 @@ const ECommerce = () => {
                             {getInitials(job.customer?.firstName, job.customer?.lastName)}
                           </div>
                           <div>
-                            <p className="font-semibold text-slate-800 dark:text-slate-100 capitalize">
+                            <p className="font-semibold text-slate-800 dark:text-slate-100">
                               {job.customer?.firstName} {job.customer?.lastName}
                             </p>
                             <p className="text-[10px] text-slate-400">

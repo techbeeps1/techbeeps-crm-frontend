@@ -94,18 +94,28 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer" }) => {
     // Search Filtering
     if (searchTerm && searchTerm.trim() !== '') {
       const query = String(searchTerm).toLowerCase().trim();
+      const cleanQuery = query.replace(/[\s\-\(\)\.]+/g, '');
       result = result.filter((item) => {
         if (!item) return false;
-        const fullName = `${item?.firstName || ''} ${item?.lastName || ''}`.toLowerCase();
+        const firstLast = `${item?.firstName || ''} ${item?.lastName || ''}`.trim().toLowerCase();
+        const fullName = String(item?.fullName || '').toLowerCase();
+        const companyName = String(item?.companyName || '').toLowerCase();
         const email = String(item?.email || '').toLowerCase();
         const contact = String(item?.contact || '').toLowerCase();
+        const mobile = String(item?.mobile || '').toLowerCase();
+        const cleanContact = contact.replace(/[\s\-\(\)\.]+/g, '');
+        const cleanMobile = mobile.replace(/[\s\-\(\)\.]+/g, '');
         const country = String(item?.address?.[0]?.country || '').toLowerCase();
         const indexVal = String(item?.customerIndex || item?.leadIndex || '').toLowerCase();
 
         return (
+          firstLast.includes(query) ||
           fullName.includes(query) ||
+          companyName.includes(query) ||
           email.includes(query) ||
           contact.includes(query) ||
+          mobile.includes(query) ||
+          (cleanQuery.length > 0 && (cleanContact.includes(cleanQuery) || cleanMobile.includes(cleanQuery))) ||
           country.includes(query) ||
           indexVal.includes(query)
         );
@@ -403,9 +413,14 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer" }) => {
                           {getInitials(item?.firstName, item?.lastName)}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors capitalize">
-                            {item?.firstName} {item?.lastName}
+                          <div className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors">
+                            {`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || item?.fullName || item?.companyName || 'Unnamed'}
                           </div>
+                          {item?.companyName && (
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                              {item.companyName}
+                            </div>
+                          )}
                           <div className="text-xs text-slate-400 dark:text-slate-500 md:hidden">
                             {item?.email}
                           </div>
@@ -425,12 +440,12 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer" }) => {
                       )}
                     </td>
 
-                    {/* Contact */}
+                    {/* Contact (with mobile fallback) */}
                     <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">
-                      {item?.contact ? (
+                      {(item?.contact || item?.mobile) ? (
                         <div className="flex items-center gap-2">
                           <PhoneIcon style={{ fontSize: 16 }} className="text-slate-400" />
-                          <span>{item.contact}</span>
+                          <span>{item?.contact || item?.mobile}</span>
                         </div>
                       ) : (
                         <span className="text-slate-400 italic text-xs">No contact</span>

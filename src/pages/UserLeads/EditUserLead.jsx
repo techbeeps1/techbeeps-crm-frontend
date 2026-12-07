@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { isValidPhoneNumber } from '../../utils/phoneUtil';
+import { isValidPhoneNumber, normalizePhoneNumber, validatePersonName } from '../../utils/phoneUtil';
 import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
 
 const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) => {
@@ -15,6 +15,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
     formState: { errors, isDirty },
     control,
     reset,
+    setError,
   } = useForm({ defaultValues: customerData || {} });
 
   const [loading, setLoading] = useState(false);
@@ -55,44 +56,49 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
     });
 
   const NewCustomer = async (e) => {
-    if (!e?.firstName || e?.firstName?.trim() === '') {
-      notifyError('First name is required');
-      return;
-    } else if (e?.firstName?.trim().length < 3 || e?.firstName?.trim().length > 30) {
-      notifyError('First name must be between 3 and 30 characters');
+    const firstCheck = validatePersonName(e?.firstName, 'First name');
+    if (firstCheck !== true) {
+      setError('firstName', { type: 'manual', message: firstCheck });
+      notifyError(firstCheck);
       return;
     }
 
-    if (!e?.lastName || e?.lastName?.trim() === '') {
-      notifyError('Last name is required');
-      return;
-    } else if (e?.lastName?.trim().length < 3 || e?.lastName?.trim().length > 30) {
-      notifyError('Last name must be between 3 and 30 characters');
+    const lastCheck = validatePersonName(e?.lastName, 'Last name');
+    if (lastCheck !== true) {
+      setError('lastName', { type: 'manual', message: lastCheck });
+      notifyError(lastCheck);
       return;
     }
 
     if (!e?.gender || e?.gender?.trim() === '') {
+      setError('gender', { type: 'manual', message: 'Gender is required' });
       notifyError('Gender is required');
       return;
     }
 
     if (!e?.email || e?.email?.trim() === '') {
+      setError('email', { type: 'manual', message: 'Email is required' });
       notifyError('Email is required');
       return;
     }
 
     if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(e?.email?.trim())) {
+      setError('email', { type: 'manual', message: 'Invalid email address' });
       notifyError('Invalid email address');
       return;
     }
 
     if (!e?.contact || e?.contact?.trim() === '') {
+      setError('contact', { type: 'manual', message: 'Contact number is required' });
       notifyError('Contact number is required');
       return;
-    } else if (e?.contact && (e?.contact?.trim().length < 10 || e?.contact?.trim().length > 13)) {
-      notifyError('Contact number must be between 10 and 13 digits');
+    } else if (!isValidPhoneNumber(e?.contact)) {
+      const msg = 'Please enter a valid phone number (e.g. 06 12345678 or +31 6 12345678).';
+      setError('contact', { type: 'manual', message: msg });
+      notifyError(msg);
       return;
     }
+    e.contact = normalizePhoneNumber(e.contact);
 
     if (!e?.postcode || e?.postcode?.trim() === '') {
       notifyError('Postcode is required');
@@ -255,7 +261,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
                 <input
                   type="text"
                   placeholder="e.g. Jan"
-                  {...register('firstName', { required: 'First name is required' })}
+                  {...register('firstName', { validate: (v) => validatePersonName(v, 'First name') })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {errors.firstName && (
@@ -272,7 +278,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
                 <input
                   type="text"
                   placeholder="e.g. de Vries"
-                  {...register('lastName', { required: 'Last name is required' })}
+                  {...register('lastName', { validate: (v) => validatePersonName(v, 'Last name') })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {errors.lastName && (

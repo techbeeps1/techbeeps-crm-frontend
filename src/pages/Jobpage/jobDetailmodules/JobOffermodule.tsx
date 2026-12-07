@@ -386,7 +386,7 @@ const JobOffermodule: React.FC<JobOffermoduleProps> = ({ type, job, onRefresh, r
                         >
                           {initials}
                         </div>
-                        <span className="font-bold text-slate-900 dark:text-white capitalize">
+                        <span className="font-bold text-slate-900 dark:text-white">
                           {fullName}
                         </span>
                       </div>

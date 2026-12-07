@@ -480,7 +480,7 @@ const QuoteList = ({ customerId }) => {
                       </td>
 
                       {/* Client */}
-                      <td className="py-4 px-5 font-medium text-slate-900 dark:text-white capitalize">
+                      <td className="py-4 px-5 font-medium text-slate-900 dark:text-white">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-primary/10 text-primary dark:bg-primary/20 flex items-center justify-center text-xs font-bold">
                             {initials}

@@ -28,6 +28,29 @@ const CompanySettings = () => {
   const [pendingData, setPendingData] = useState(null);
   const [countryList, setCountryList] = useState([]);
   const logoUrlValue = watch('logoUrl');
+  const countryValue = watch('companyCountry');
+
+  useEffect(() => {
+    if (!countryValue || countryList.length === 0) return;
+    const exact = countryList.find((c) => c.name === countryValue);
+    if (exact) return;
+    const norm = String(countryValue).trim().toLowerCase();
+    const isNlAlias = (val) => ['netherlands', 'the netherlands', 'nederland', 'nl'].includes(val);
+    const fuzzy = countryList.find((c) => {
+      const cName = String(c.name || '').trim().toLowerCase();
+      const cCode = String(c.code || '').trim().toLowerCase();
+      return (
+        cName === norm ||
+        (cCode && cCode === norm) ||
+        (isNlAlias(norm) && (isNlAlias(cName) || cCode === 'nl')) ||
+        `${c.name}${c.code ? ` (${c.code})` : ''}`.toLowerCase() === norm ||
+        cName.startsWith(norm)
+      );
+    });
+    if (fuzzy) {
+      setValue('companyCountry', fuzzy.name);
+    }
+  }, [countryList, countryValue, setValue]);
 
   const notify = (message) => toast.success(message);
   const notifyError = (message) =>
@@ -314,15 +337,22 @@ const CompanySettings = () => {
               </label>
               <select
                 {...register('companyCountry', { required: true })}
+                value={countryValue || ''}
+                onChange={(e) => setValue('companyCountry', e.target.value, { shouldValidate: true, shouldDirty: true })}
                 className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
               >
                 <option value="">Select Country</option>
                 {countryList && countryList.length > 0 ? (
-                  countryList.map((c) => (
-                    <option key={c._id || c.name} value={c.name}>
-                      {c.name}{c.code ? ` (${c.code})` : ''}
-                    </option>
-                  ))
+                  <>
+                    {countryValue && !countryList.some((c) => c.name === countryValue) && (
+                      <option value={countryValue}>{countryValue}</option>
+                    )}
+                    {countryList.map((c) => (
+                      <option key={c._id || c.name} value={c.name}>
+                        {c.name}{c.code ? ` (${c.code})` : ''}
+                      </option>
+                    ))}
+                  </>
                 ) : (
                   <>
                     <option value="Netherlands">Netherlands (NL)</option>

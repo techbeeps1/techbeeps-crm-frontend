@@ -137,7 +137,7 @@ const CustomerData = ({ customerData, handleCustomer }) => {
 
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white capitalize">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white">
                 {customerData?.salutation} {customerData?.firstName} {customerData?.lastName}
                 {customerData?.companyName && (
                   <span className="text-primary font-semibold text-base ml-2">
@@ -307,8 +307,8 @@ const CustomerData = ({ customerData, handleCustomer }) => {
                   <BusinessIcon style={{ fontSize: 16 }} />
                   <span>Type</span>
                 </div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 capitalize">
-                  {customerData?.typeOfCustomer || 'N/A'}
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  <span className="capitalize">{customerData?.typeOfCustomer || 'N/A'}</span>
                   {customerData?.companyName ? ` (${customerData.companyName})` : ''}
                 </p>
               </div>

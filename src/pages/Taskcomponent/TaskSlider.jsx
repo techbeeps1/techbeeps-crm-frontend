@@ -665,7 +665,7 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
                         <div className="space-y-2">
                             <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-slate-400">Name</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200 capitalize">{customerFullName}</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-200">{customerFullName}</span>
                             </div>
                             <div className="flex justify-between items-start gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-slate-400 shrink-0">Email</span>

@@ -599,7 +599,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-strokedark">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white capitalize">
+            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
               {job?.customer?.firstName} {job?.customer?.lastName}
             </h2>
             {job?.index && (
@@ -1305,7 +1305,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
                   </a>
                 )}
                 {[
-                  { label: 'Name', value: `${job?.customer?.salutation || ''} ${job?.customer?.firstName || ''} ${job?.customer?.lastName || ''}`.trim(), noCapitalize: false },
+                  { label: 'Name', value: `${job?.customer?.salutation || ''} ${job?.customer?.firstName || ''} ${job?.customer?.lastName || ''}`.trim(), noCapitalize: true },
                   { label: 'Gender', value: job?.customer?.gender, noCapitalize: false },
                   { label: 'Contact', value: job?.customer?.contact, noCapitalize: true, isTel: true },
                   { label: 'Language', value: job?.customer?.taal, noCapitalize: false },

@@ -257,7 +257,7 @@ const LeadDetail = () => {
 
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white capitalize">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white">
                 {customerData?.firstName} {customerData?.lastName}
               </h1>
               {getStatusBadge(customerData?.status)}

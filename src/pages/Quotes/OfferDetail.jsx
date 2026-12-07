@@ -153,7 +153,7 @@ const OfferDetail = () => {
               <span className="font-bold text-primary">#{quoteNumber}</span>
             </span>
             {customerName && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/50 capitalize truncate max-w-[200px]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/50 truncate max-w-[200px]">
                 {customerName}
               </span>
             )}

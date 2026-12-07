@@ -32,6 +32,12 @@ const Offer = ({ data, notes, fetchInvoice }) => {
   const [onSiteCustomerName, setOnSiteCustomerName] = useState('');
   const [onSiteNotes, setOnSiteNotes] = useState('');
   const [onSiteSubmitting, setOnSiteSubmitting] = useState(false);
+  const [openRejectModal, setOpenRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectSubmitting, setRejectSubmitting] = useState(false);
+  const [openRevokeModal, setOpenRevokeModal] = useState(false);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [revokeSubmitting, setRevokeSubmitting] = useState(false);
   const { symbol: currencySymbol } = useCurrency();
 
   const { role, userData, isAdmin } = useContext(UserContext) || {};
@@ -168,6 +174,50 @@ const Offer = ({ data, notes, fetchInvoice }) => {
     }
   };
 
+  const handleRejectQuote = async () => {
+    if (!Id) return;
+    setRejectSubmitting(true);
+    try {
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      await axios.post(
+        `${apiPath}/finance/reject/${Id}`,
+        { reason: rejectReason.trim() || 'Quotation declined' },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      notify('Quotation marked as rejected');
+      setOpenRejectModal(false);
+      setRejectReason('');
+      if (typeof fetchInvoice === 'function') fetchInvoice();
+    } catch (err) {
+      console.error('Error rejecting quotation:', err);
+      notifyError(err.response?.data?.message || err.message || 'Failed to reject quotation');
+    } finally {
+      setRejectSubmitting(false);
+    }
+  };
+
+  const handleRevokeQuote = async () => {
+    if (!Id) return;
+    setRevokeSubmitting(true);
+    try {
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      await axios.post(
+        `${apiPath}/finance/revoke/${Id}`,
+        { reason: revokeReason.trim() || 'Revoked by staff' },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      notify('Quotation revoked');
+      setOpenRevokeModal(false);
+      setRevokeReason('');
+      if (typeof fetchInvoice === 'function') fetchInvoice();
+    } catch (err) {
+      console.error('Error revoking quotation:', err);
+      notifyError(err.response?.data?.message || err.message || 'Failed to revoke quotation');
+    } finally {
+      setRevokeSubmitting(false);
+    }
+  };
+
   const handleActivity = async (activityData) => {
     try {
       await axios.post(`${apiPath}/api/activities`, activityData);
@@ -191,6 +241,14 @@ const Offer = ({ data, notes, fetchInvoice }) => {
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300 border border-purple-300">
           <span className="w-2 h-2 rounded-full bg-purple-500"></span>
           Superseded (v{data?.version || 1})
+        </span>
+      );
+    }
+    if (s === 'revoked') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600">
+          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
+          Revoked
         </span>
       );
     }
@@ -255,6 +313,27 @@ const Offer = ({ data, notes, fetchInvoice }) => {
       {/* Top Action Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-6 border-b border-slate-200 dark:border-strokedark">
         <div className="flex items-center gap-3">
+          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && !['Rejected', 'Declined', 'Revoked'].includes(data.Status) && (
+            <button
+              type="button"
+              onClick={() => setOpenRejectModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+            >
+              <CloseIcon fontSize="small" />
+              <span>Reject Quote</span>
+            </button>
+          )}
+
+          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && data.Status !== 'Revoked' && (
+            <button
+              type="button"
+              onClick={() => setOpenRevokeModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold text-xs shadow-sm transition-all cursor-pointer"
+            >
+              <span>Revoke Quote</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => navigate(-1)}
@@ -353,6 +432,27 @@ const Offer = ({ data, notes, fetchInvoice }) => {
             >
               <ApprovalOutlined fontSize="small" />
               <span>On-Site Acceptance</span>
+            </button>
+          )}
+
+          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && !['Rejected', 'Declined', 'Revoked'].includes(data.Status) && (
+            <button
+              type="button"
+              onClick={() => setOpenRejectModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+            >
+              <CloseIcon fontSize="small" />
+              <span>Reject Quote</span>
+            </button>
+          )}
+
+          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && data.Status !== 'Revoked' && (
+            <button
+              type="button"
+              onClick={() => setOpenRevokeModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold text-xs shadow-sm transition-all cursor-pointer"
+            >
+              <span>Revoke Quote</span>
             </button>
           )}
 
@@ -457,6 +557,103 @@ const Offer = ({ data, notes, fetchInvoice }) => {
             </div>
           </div>
         </Dialog>
+
+        {/* Reject Quotation Dialog */}
+        <Dialog open={openRejectModal} onClose={() => !rejectSubmitting && setOpenRejectModal(false)} maxWidth="sm" fullWidth>
+          <div className="p-5 dark:bg-boxdark dark:text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-strokedark">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                <CloseIcon />
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Reject Quotation #{data.index}
+                </h3>
+              </div>
+              <IconButton size="small" onClick={() => !rejectSubmitting && setOpenRejectModal(false)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300">
+                Provide a reason for rejecting this quotation. The status will be updated to <strong>Rejected</strong>.
+              </p>
+              <TextField
+                label="Rejection Reason"
+                fullWidth
+                size="small"
+                multiline
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g., Customer chose another provider, price too high..."
+              />
+            </div>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setOpenRejectModal(false)}
+                disabled={rejectSubmitting}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRejectQuote}
+                disabled={rejectSubmitting}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-60"
+              >
+                {rejectSubmitting ? 'Rejecting...' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+
+        {/* Revoke Quotation Dialog */}
+        <Dialog open={openRevokeModal} onClose={() => !revokeSubmitting && setOpenRevokeModal(false)} maxWidth="sm" fullWidth>
+          <div className="p-5 dark:bg-boxdark dark:text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-strokedark">
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                Revoke Quotation #{data.index}
+              </h3>
+              <IconButton size="small" onClick={() => !revokeSubmitting && setOpenRevokeModal(false)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300">
+                Revoking this quotation disables its public acceptance link. Enter a reason below:
+              </p>
+              <TextField
+                label="Revocation Reason"
+                fullWidth
+                size="small"
+                multiline
+                rows={3}
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="e.g., Withdrawn by staff, superseded manually..."
+              />
+            </div>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setOpenRevokeModal(false)}
+                disabled={revokeSubmitting}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRevokeQuote}
+                disabled={revokeSubmitting}
+                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md shadow-amber-600/20 cursor-pointer disabled:opacity-60"
+              >
+                {revokeSubmitting ? 'Revoking...' : 'Confirm Revoke'}
+              </button>
+            </div>
+          </div>
+        </Dialog>
       </div>
 
       {/* Superseded Warning Banner */}
@@ -501,6 +698,20 @@ const Offer = ({ data, notes, fetchInvoice }) => {
               View Predecessor
             </button>
           )}
+        </div>
+      )}
+
+      {/* Revoked Banner */}
+      {data.Status === 'Revoked' && (
+        <div className="bg-slate-100 dark:bg-slate-800/70 border border-slate-300 dark:border-slate-700 rounded-2xl p-4 flex items-center gap-2.5 text-xs text-slate-800 dark:text-slate-200">
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+          <div>
+            <p className="font-bold">Quotation Revoked</p>
+            <p className="text-slate-600 dark:text-slate-300">
+              Reason: {data.revokedReason || 'Revoked by staff'}
+              {data.revokedAt ? ` (${new Date(data.revokedAt).toLocaleDateString('en-GB')})` : ''}
+            </p>
+          </div>
         </div>
       )}
 
@@ -713,7 +924,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
 
           <div className="grid grid-cols-2 gap-2 text-xs">
             {[
-              { label: 'Name', value: clientFullName },
+              { label: 'Name', value: clientFullName, noCapitalize: true },
               { label: 'Gender', value: data.customer?.gender },
               { label: 'Email', value: data.customer?.email, noCapitalize: true },
               { label: 'Contact Phone', value: data.customer?.contact, noCapitalize: true },
@@ -820,7 +1031,18 @@ const Offer = ({ data, notes, fetchInvoice }) => {
             <tbody className="divide-y divide-slate-200 dark:divide-strokedark font-medium">
               {data?.items?.map((item, index) => (
                 <tr key={index} className="hover:bg-slate-50 dark:hover:bg-meta-4/30 transition-colors">
-                  <td className="py-3 px-4 text-slate-900 dark:text-white font-semibold">{item?.description}</td>
+                  <td className="py-3 px-4 text-slate-900 dark:text-white font-semibold">
+                    <span>{item?.description}</span>
+                    {item?.isOptional && (
+                      <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        item?.enabled === false
+                          ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                          : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
+                      }`}>
+                        {item?.enabled === false ? 'Optional (Excluded)' : 'Optional'}
+                      </span>
+                    )}
+                  </td>
                   <td className="py-3 px-4 text-center font-mono font-bold text-slate-600 dark:text-slate-300">
                     {item?.quantity}
                   </td>

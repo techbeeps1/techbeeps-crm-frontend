@@ -86,6 +86,10 @@ const AcceptOffer: React.FC = () => {
     const [companyDetail, setCompanyDetail] = useState<any>();
     const [loading, setLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [optionalSelections, setOptionalSelections] = useState<Record<number, boolean>>({});
+    const [showDeclineForm, setShowDeclineForm] = useState(false);
+    const [declineReason, setDeclineReason] = useState('');
+    const [isDeclining, setIsDeclining] = useState(false);
     const navigate = useNavigate();
     const { settings } = useContext(EmailContext) as any;
 
@@ -133,6 +137,13 @@ const AcceptOffer: React.FC = () => {
             const response = await axios.get(`${apiPath}/finance/finance/${invoiceId}?template=required`);
             const invoiceData = response.data.finance;
             setData(invoiceData);
+            if (Array.isArray(invoiceData?.items)) {
+                const initMap: Record<number, boolean> = {};
+                invoiceData.items.forEach((it: any, i: number) => {
+                    initMap[i] = it?.enabled !== false;
+                });
+                setOptionalSelections(initMap);
+            }
         } catch (error: any) {
             console.error('Error fetching invoice data:', error.message);
             const msg = error?.response?.data?.message || error?.message || 'Quotation not found or link has expired';
@@ -195,13 +206,23 @@ const AcceptOffer: React.FC = () => {
 
     const handleQuote = async (formdata: FormData, message: string) => {
         try {
+            const optionalPayload = Array.isArray(data?.items)
+                ? data.items
+                    .map((item: any, idx: number) =>
+                        item?.isOptional
+                            ? { itemId: item._id, index: idx, enabled: optionalSelections[idx] !== false }
+                            : null
+                    )
+                    .filter(Boolean)
+                : [];
             const payload = {
                 method: 'PUBLIC_LINK',
                 name: formdata.name,
                 email: formdata.email,
                 comments: formdata.comments,
                 version: data?.version || 1,
-                customerSignature: 'DIGITALLY_CONFIRMED'
+                customerSignature: 'DIGITALLY_CONFIRMED',
+                optionalSelections: optionalPayload,
             };
             const response = await axios.post(`${apiPath}/finance/accept/${invoiceId}`, payload);
             if (message) {
@@ -214,6 +235,25 @@ const AcceptOffer: React.FC = () => {
             const errMsg = error?.response?.data?.message || error?.response?.data?.msg || 'Failed to accept quote. Please try again.';
             notifyError(errMsg);
             setIsSubmitting(false);
+        }
+    };
+
+    const handleDeclineQuote = async () => {
+        if (!invoiceId) return;
+        setIsDeclining(true);
+        try {
+            await axios.post(`${apiPath}/finance/reject/${invoiceId}`, {
+                reason: declineReason.trim() || 'Customer declined quotation',
+            });
+            notify('Quotation declined. Thank you for letting us know.');
+            setShowDeclineForm(false);
+            setDeclineReason('');
+            await fetchInvoice();
+        } catch (error: any) {
+            console.error('Error declining quotation:', error);
+            notifyError(error?.response?.data?.message || 'Failed to decline quotation. Please try again.');
+        } finally {
+            setIsDeclining(false);
         }
     };
 
@@ -855,11 +895,39 @@ const AcceptOffer: React.FC = () => {
                                                     const rawQty = item.quantity;
                                                     const qty = (rawQty !== undefined && rawQty !== null && rawQty !== '') ? Number(rawQty) : 0;
                                                     const price = Number(item.price) || 0;
-                                                    const lineTotal = item.lineTotal !== undefined ? Number(item.lineTotal) : (qty * price);
+                                                    const isOpt = Boolean(item.isOptional);
+                                                    const isSelected = !isOpt || optionalSelections[idx] !== false;
+                                                    const canToggle = isOpt && !['accepted', 'rejected', 'declined', 'revoked', 'superseded', 'draft'].includes((data?.Status || '').toLowerCase()) && !data?.isSuperseded;
+                                                    const rawLineTotal = item.lineTotal !== undefined ? Number(item.lineTotal) : (qty * price);
+                                                    const lineTotal = isSelected ? rawLineTotal : 0;
                                                     const btw = item.btw !== undefined && item.btw !== null ? item.btw : (item.tax || 21);
                                                     return (
-                                                        <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                                                            <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">{item.description || 'Moving Service'}</td>
+                                                        <tr key={idx} className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/40 ${!isSelected ? 'opacity-50' : ''}`}>
+                                                            <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                                                                <div className="flex items-center gap-2 flex-wrap">
+                                                                    {isOpt && (
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={isSelected}
+                                                                            disabled={!canToggle}
+                                                                            aria-label={`Toggle optional item ${item.description || idx + 1}`}
+                                                                            onChange={(e) =>
+                                                                                setOptionalSelections((prev) => ({
+                                                                                    ...prev,
+                                                                                    [idx]: e.target.checked,
+                                                                                }))
+                                                                            }
+                                                                            className="rounded border-slate-300 text-primary focus:ring-primary/20 cursor-pointer disabled:cursor-not-allowed"
+                                                                        />
+                                                                    )}
+                                                                    <span className={!isSelected ? 'line-through' : ''}>{item.description || 'Moving Service'}</span>
+                                                                    {isOpt && (
+                                                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                                                            {isSelected ? 'Optional' : 'Optional (Excluded)'}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </td>
                                                             <td className="py-3 px-4 text-center font-mono font-bold text-slate-600 dark:text-slate-300">{qty}</td>
                                                             <td className="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-300">{formatCurrency(price)}</td>
                                                             <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">{formatCurrency(lineTotal)}</td>
@@ -872,11 +940,43 @@ const AcceptOffer: React.FC = () => {
                                     </div>
 
                                     {/* Financial Summary */}
+                                    {(() => {
+                                        const itemsList = Array.isArray(data?.items) ? data.items : [];
+                                        const hasOptional = itemsList.some((it: any) => it?.isOptional);
+                                        const isInclusive = String(data?.vat || '').toLowerCase() === 'inclusive';
+                                        let calcSub = Number(data?.subtotal || data?.subTotal || 0);
+                                        let calcVat = Number(data?.totalVat || 0);
+                                        let calcTotal = Number(data?.total || 0);
+                                        if (hasOptional) {
+                                            const activeItems = itemsList.filter((it: any, idx: number) => !it?.isOptional || optionalSelections[idx] !== false);
+                                            const grossSub = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity || 0) * Number(it.price || 0)), 0);
+                                            const discPct = Number(data?.discount || 0);
+                                            const discAmt = discPct > 0 ? grossSub * (discPct / 100) : Number(data?.discountedPrice || 0);
+                                            const factor = grossSub > 0 ? Math.max(0, 1 - discAmt / grossSub) : 1;
+                                            if (isInclusive) {
+                                                calcTotal = Math.max(0, grossSub - discAmt);
+                                                calcSub = activeItems.reduce((acc: number, it: any) => {
+                                                    const line = Number(it.quantity || 0) * Number(it.price || 0) * factor;
+                                                    const rate = parseFloat(String(it.btw ?? 21).replace('%', '')) || 0;
+                                                    return acc + line / (1 + rate / 100);
+                                                }, 0);
+                                                calcVat = calcTotal - calcSub;
+                                            } else {
+                                                calcSub = Math.max(0, grossSub - discAmt);
+                                                calcVat = activeItems.reduce((acc: number, it: any) => {
+                                                    const line = Number(it.quantity || 0) * Number(it.price || 0) * factor;
+                                                    const rate = parseFloat(String(it.btw ?? 21).replace('%', '')) || 0;
+                                                    return acc + line * (rate / 100);
+                                                }, 0);
+                                                calcTotal = calcSub + calcVat;
+                                            }
+                                        }
+                                        return (
                                     <div className="flex justify-end">
                                         <div className="w-full sm:w-80 bg-slate-50 dark:bg-slate-800/60 p-5 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 space-y-2 text-xs">
                                             <div className="flex justify-between text-slate-600 dark:text-slate-400">
                                                 <span>Subtotal (Net):</span>
-                                                <span className="font-mono font-bold">{formatCurrency(data?.subtotal || data?.subTotal || 0)}</span>
+                                                <span className="font-mono font-bold">{formatCurrency(calcSub)}</span>
                                             </div>
                                             {Number(data?.discount || 0) > 0 && (
                                                 <div className="flex justify-between text-rose-600 font-semibold">
@@ -886,14 +986,16 @@ const AcceptOffer: React.FC = () => {
                                             )}
                                             <div className="flex justify-between text-slate-600 dark:text-slate-400">
                                                 <span>VAT / BTW:</span>
-                                                <span className="font-mono font-bold">+ {formatCurrency(data?.totalVat || 0)}</span>
+                                                <span className="font-mono font-bold">+ {formatCurrency(calcVat)}</span>
                                             </div>
                                             <div className="flex justify-between pt-2 border-t-2 border-slate-200 dark:border-slate-700 text-sm font-black text-slate-900 dark:text-white">
                                                 <span>Total Amount:</span>
-                                                <span className="font-mono text-primary text-base font-black">{formatCurrency(data?.total || 0)}</span>
+                                                <span className="font-mono text-primary text-base font-black">{formatCurrency(calcTotal)}</span>
                                             </div>
                                         </div>
                                     </div>
+                                        );
+                                    })()}
                                 </div>
                             )}
 
@@ -1274,12 +1376,60 @@ const AcceptOffer: React.FC = () => {
                                             {/* Submit Button */}
                                             <button
                                                 type="submit"
-                                                disabled={isSubmitting || loading}
+                                                disabled={isSubmitting || loading || isDeclining}
                                                 className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
                                             >
                                                 <CheckCircleRoundedIcon fontSize="small" />
                                                 <span>{isSubmitting ? 'Confirming Acceptance...' : 'Accept & Confirm Quotation'}</span>
                                             </button>
+
+                                            {/* Decline / Reject Option */}
+                                            <div className="pt-2 border-t border-slate-100 dark:border-strokedark">
+                                                {!showDeclineForm ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowDeclineForm(true)}
+                                                        disabled={isSubmitting || isDeclining}
+                                                        className="w-full py-2.5 px-4 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold text-xs transition-all cursor-pointer"
+                                                    >
+                                                        Decline Quotation
+                                                    </button>
+                                                ) : (
+                                                    <div className="space-y-2.5 bg-rose-50/60 dark:bg-rose-950/20 p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900">
+                                                        <label className="block text-xs font-bold text-rose-800 dark:text-rose-300">
+                                                            Reason for declining (optional)
+                                                        </label>
+                                                        <textarea
+                                                            rows={2}
+                                                            value={declineReason}
+                                                            onChange={(e) => setDeclineReason(e.target.value)}
+                                                            placeholder="Let us know why this quotation does not fit..."
+                                                            className="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-boxdark text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                                                        />
+                                                        <div className="flex justify-end gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setShowDeclineForm(false);
+                                                                    setDeclineReason('');
+                                                                }}
+                                                                disabled={isDeclining}
+                                                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleDeclineQuote}
+                                                                disabled={isDeclining}
+                                                                className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                                                            >
+                                                                {isDeclining ? 'Declining...' : 'Confirm Decline'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </form>
                                     </div>
                                 );

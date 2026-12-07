@@ -381,7 +381,7 @@ const InvoiceList = ({ customerId }) => {
                             {initials}
                           </div>
                           <div>
-                            <div className="font-semibold text-slate-800 group-hover:text-primary transition-colors capitalize text-xs sm:text-sm">
+                            <div className="font-semibold text-slate-800 group-hover:text-primary transition-colors text-xs sm:text-sm">
                               {customerName}
                             </div>
                             {customerSub && (
