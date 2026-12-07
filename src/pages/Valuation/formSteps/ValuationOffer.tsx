@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { apiPath } from '../../../../apiPath';
 import { Checkbox } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -32,7 +32,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
         control,
         name: 'offer.items',
     });
-    const items = watch('offer.items');
+    const items = useWatch({ control, name: 'offer.items' }) || [];
 
     const relocation = watch('relocation');
     const movingLift = watch('movingLift');
@@ -317,7 +317,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
         setVatSelected(type);
     };
 
-    const rawDiscount = watch('offer.discount');
+    const rawDiscount = useWatch({ control, name: 'offer.discount' });
     const discountPercentage = Math.min(Math.max(Number(rawDiscount) || 0, 0), 100);
     const selectedTemplate = watch(`offer.financialTemplate`) || "";
 

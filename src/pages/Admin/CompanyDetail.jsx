@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { apiPath } from '../../../apiPath';
 import { toast } from 'react-toastify';
+import axios from 'axios';
 import Loader from '../../common/Loader';
 import {
   MdOutlineBusiness,
@@ -163,24 +164,23 @@ const CompanySettings = () => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${apiPath}/api/company-details`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
-        },
-        body: JSON.stringify(pendingData),
+      const payload = {
+        ...pendingData,
+        kvkNumber: pendingData.companyRegNumber || pendingData.kvkNumber || '',
+        btwNumber: pendingData.companyVatNumber || pendingData.companyTaxNumber || pendingData.btwNumber || '',
+      };
+      const response = await axios.post(`${apiPath}/api/company-details`, payload, {
+        withCredentials: true,
       });
 
-      if (response.ok) {
+      if (response.status >= 200 && response.status < 300) {
         notify('Company details updated successfully!');
       } else {
-        notifyError('Failed to update company details.');
+        notifyError(response.data?.message || response.data?.msg || 'Failed to update company details.');
       }
     } catch (error) {
       console.error('Error updating company details:', error);
-      notifyError('An error occurred while updating.');
+      notifyError(error?.response?.data?.message || error?.response?.data?.msg || 'Failed to update company details.');
     } finally {
       setLoading(false);
     }

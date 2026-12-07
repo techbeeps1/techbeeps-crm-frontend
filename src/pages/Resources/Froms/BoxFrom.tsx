@@ -81,7 +81,7 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                 notifyError(response.data.message);
             }
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message || "Something went wrong. Please try again.";
+            const errorMessage = error.response?.data?.message || error.response?.data?.error || "Something went wrong. Please try again.";
             notifyError(errorMessage);
         } finally {
             setLoading(false);
@@ -248,11 +248,15 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                                             name="length"
                                             defaultValue=""
                                             control={control}
-                                            rules={{ required: "Length is required" }}
+                                            rules={{
+                                                required: "Length is required",
+                                                validate: (v) => Number(v) > 0 || "Length must be greater than 0"
+                                            }}
                                             render={({ field }) => (
                                                 <input
                                                     {...field}
                                                     type="number"
+                                                    min="0.01"
                                                     step="any"
                                                     placeholder="Length"
                                                     className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
@@ -271,11 +275,15 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                                             name="width"
                                             defaultValue=""
                                             control={control}
-                                            rules={{ required: "Width is required" }}
+                                            rules={{
+                                                required: "Width is required",
+                                                validate: (v) => Number(v) > 0 || "Width must be greater than 0"
+                                            }}
                                             render={({ field }) => (
                                                 <input
                                                     {...field}
                                                     type="number"
+                                                    min="0.01"
                                                     step="any"
                                                     placeholder="Width"
                                                     className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
@@ -294,11 +302,15 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                                             name="height"
                                             control={control}
                                             defaultValue=""
-                                            rules={{ required: "Height is required" }}
+                                            rules={{
+                                                required: "Height is required",
+                                                validate: (v) => Number(v) > 0 || "Height must be greater than 0"
+                                            }}
                                             render={({ field }) => (
                                                 <input
                                                     {...field}
                                                     type="number"
+                                                    min="0.01"
                                                     step="any"
                                                     placeholder="Height"
                                                     className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
