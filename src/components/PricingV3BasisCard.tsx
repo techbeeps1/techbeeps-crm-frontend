@@ -61,28 +61,42 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
       </div>
 
       {calculationBasis && (
-        <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-          <div className="rounded bg-white p-2.5 border border-gray-100">
-            <div className="text-gray-500">Fixed Price</div>
-            <div className="font-bold text-gray-900">€{calculationBasis.fixedPriceShown}</div>
-          </div>
-          <div className="rounded bg-white p-2.5 border border-gray-100">
-            <div className="text-gray-500">Cost Price (Ex VAT)</div>
-            <div className="font-bold text-gray-900">€{calculationBasis.costPriceExclVat}</div>
-          </div>
-          <div className="rounded bg-white p-2.5 border border-gray-100">
-            <div className="text-gray-500">Crew &amp; Truck</div>
-            <div className="font-bold text-gray-900">
-              {calculationBasis.crew} crew • {calculationBasis.trucks}× {calculationBasis.truck}
+        <>
+          <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+            <div className="rounded bg-white p-2.5 border border-gray-100">
+              <div className="text-gray-500">Fixed Price</div>
+              <div className="font-bold text-gray-900">€{calculationBasis.fixedPriceShown}</div>
+              <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+                src: marge (v{calculationBasis.settingsVersion || 3})
+              </div>
+            </div>
+            <div className="rounded bg-white p-2.5 border border-gray-100">
+              <div className="text-gray-500">Cost Price (Ex VAT)</div>
+              <div className="font-bold text-gray-900">€{calculationBasis.costPriceExclVat}</div>
+              <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+                src: loon_en_brandstof (v{calculationBasis.settingsVersion || 3})
+              </div>
+            </div>
+            <div className="rounded bg-white p-2.5 border border-gray-100">
+              <div className="text-gray-500">Crew &amp; Truck</div>
+              <div className="font-bold text-gray-900">
+                {calculationBasis.crew} crew • {calculationBasis.trucks}× {calculationBasis.truck}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+                src: wagens.{calculationBasis.truck || 'bak'} (v{calculationBasis.settingsVersion || 3})
+              </div>
+            </div>
+            <div className="rounded bg-white p-2.5 border border-gray-100">
+              <div className="text-gray-500">Duration</div>
+              <div className="font-bold text-gray-900">
+                {calculationBasis.days}d {calculationBasis.nights > 0 ? `/ ${calculationBasis.nights}n` : ''}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+                src: btw.{calculationBasis.vatTreatment || 'nl'} (v{calculationBasis.settingsVersion || 3})
+              </div>
             </div>
           </div>
-          <div className="rounded bg-white p-2.5 border border-gray-100">
-            <div className="text-gray-500">Duration</div>
-            <div className="font-bold text-gray-900">
-              {calculationBasis.days}d {calculationBasis.nights > 0 ? `/ ${calculationBasis.nights}n` : ''}
-            </div>
-          </div>
-        </div>
+        </>
       )}
 
       {activeApproval && activeApproval.required && (

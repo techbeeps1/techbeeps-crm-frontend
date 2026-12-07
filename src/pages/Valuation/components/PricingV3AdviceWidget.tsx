@@ -21,25 +21,49 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
 }) => {
   const { watch, setValue } = useFormContext() as any;
 
-  const formVolume = Number(watch('totalVolume') || watch('volume') || volumeM3 || 12);
-  const formCrew = Number(watch('crew') || watch('movers') || 2);
+  const parseFloorNum = (val: any): number => {
+    if (val === undefined || val === null || val === '') return 0;
+    const s = String(val).trim().toLowerCase();
+    if (s === 'ground' || s === 'begane grond' || s === 'bg') return 0;
+    const n = parseInt(s, 10);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
+
+  const formVolume = Number(watch('relocation.totalVolume') || watch('totalVolume') || watch('volume') || volumeM3 || 12);
+  const formCrew = Number(watch('relocation.numberOfMovers') || watch('crew') || watch('movers') || 2);
   const formTruck = String(watch('truck') || 'bak');
   const formTrucksCount = Number(watch('trucksCount') || 1);
-  const formRouteMin = Number(watch('travelTime') || routeMinutes || 45);
-  const formRouteKm = Number(watch('distance') || routeKm || 30);
-  const formProfile = String(watch('customerType') === 'business' ? 'zak' : 'part');
+  const rawRelocHours = Number(watch('relocation.travelTime') || 0);
+  const formRouteMin = Number(rawRelocHours > 0 ? Math.round(rawRelocHours * 60) : (watch('travelTime') || routeMinutes || 45));
+  const formRouteKm = Number(watch('relocation.distance') || watch('distance') || routeKm || 30);
+  const rawCustType = String(watch('customerType') || watch('customerDetails.customerType') || '').toLowerCase();
+  const formProfile = rawCustType === 'business' || rawCustType === 'zakelijk' ? 'zak' : 'part';
 
-  const loadFloor = Number(watch('loadingFloor') || watch('fromAddress.floor') || 0);
-  const loadLift = Boolean(watch('loadingLift') || watch('fromAddress.elevator'));
-  const loadLoop = Number(watch('loadingWalkingDistance') || watch('fromAddress.walkingDistance') || 0);
-  const loadParkeer = Boolean(watch('loadingParking') || watch('fromAddress.parking'));
-  const loadSmal = Boolean(watch('loadingNarrow') || watch('fromAddress.narrow'));
+  const loadFloor = parseFloorNum(watch('load.floor') ?? watch('loadingFloor') ?? watch('fromAddress.floor'));
+  const loadLift = Boolean(watch('load.hasElevator') ?? watch('loadingLift') ?? watch('fromAddress.elevator'));
+  const loadLoop = Number(watch('load.walkingDistance') ?? watch('loadingWalkingDistance') ?? watch('fromAddress.walkingDistance') ?? watch('load.distanceToLift') ?? 0);
+  const loadParkeer = Boolean(watch('load.parkingDifficult') || watch('load.placingSigns') || watch('load.applyForPermit') || watch('loadingParking') || watch('fromAddress.parking'));
+  const loadSmal = Boolean(watch('load.narrowStairs') ?? watch('loadingNarrow') ?? watch('fromAddress.narrow'));
 
-  const unloadFloor = Number(watch('unloadingFloor') || watch('toAddress.floor') || 0);
-  const unloadLift = Boolean(watch('unloadingLift') || watch('toAddress.elevator'));
-  const unloadLoop = Number(watch('unloadingWalkingDistance') || watch('toAddress.walkingDistance') || 0);
-  const unloadParkeer = Boolean(watch('unloadingParking') || watch('toAddress.parking'));
-  const unloadSmal = Boolean(watch('unloadingNarrow') || watch('toAddress.narrow'));
+  const unloadFloor = parseFloorNum(watch('unload.floor') ?? watch('unloadingFloor') ?? watch('toAddress.floor'));
+  const unloadLift = Boolean(watch('unload.hasElevator') ?? watch('unloadingLift') ?? watch('toAddress.elevator'));
+  const unloadLoop = Number(watch('unload.walkingDistance') ?? watch('unloadingWalkingDistance') ?? watch('toAddress.walkingDistance') ?? watch('unload.distanceToLift') ?? 0);
+  const unloadParkeer = Boolean(watch('unload.parkingDifficult') || watch('unload.placingSigns') || watch('unload.applyForPermit') || watch('unloadingParking') || watch('toAddress.parking'));
+  const unloadSmal = Boolean(watch('unload.narrowStairs') ?? watch('unloadingNarrow') ?? watch('toAddress.narrow'));
+  const rawExtraStops = watch('extraStops');
+  const extraStopsList = Array.isArray(rawExtraStops)
+    ? rawExtraStops.map((st: any) => ({
+        m3: Number(st?.m3 || 0),
+        trap: parseFloorNum(st?.floor ?? st?.trap),
+        lift: st?.hasElevator ? 'inpandig' : 'geen',
+        loop: Number(st?.walkingDistance || st?.loop || 0),
+        parkeer: Boolean(st?.parkingDifficult || st?.parkeer),
+        smal: Boolean(st?.narrowStairs || st?.smal),
+        detour_km: Number(st?.detourKm || st?.detour_km || 0),
+        detour_min: Number(st?.detourMinutes || st?.detour_min || 0),
+        kosten: Number(st?.costs || st?.kosten || 0),
+      }))
+    : [];
 
   const packBoxes = Number(watch('packing.quantity') || 0);
   const unpackBoxes = Number(watch('unpacking.quantity') || 0);
@@ -99,6 +123,7 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         land_naar: landNaar,
         profiel: formProfile,
         taxatie: 'video',
+        extra_stops: extraStopsList,
       };
 
       try {
@@ -129,10 +154,12 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
     loadFloor, loadLift, loadLoop, loadParkeer, loadSmal,
     unloadFloor, unloadLift, unloadLoop, unloadParkeer, unloadSmal,
     packBoxes, unpackBoxes, liftEnabled, liftHours, insuredVal, certEnabled, timingType, isRush, landVan, landNaar,
+    JSON.stringify(extraStopsList),
   ]);
 
   const handleApplyRecommended = () => {
     if (!adviceData) return;
+    setValue('relocation.numberOfMovers', adviceData.crew, { shouldDirty: true });
     setValue('crew', adviceData.crew, { shouldDirty: true });
     setValue('movers', adviceData.crew, { shouldDirty: true });
     setValue('truck', adviceData.truck, { shouldDirty: true });

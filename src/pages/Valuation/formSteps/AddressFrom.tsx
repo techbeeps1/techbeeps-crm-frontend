@@ -360,6 +360,77 @@ const AddressForm: React.FC<any> = ({ countries, type, property }) => {
                         />
                     </div>
                 </div>
+
+                {/* C6: Walking Distance, Parking & Narrow Stairs */}
+                <div className="mb-4 grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-200">
+                    <div>
+                        <label htmlFor={`${type}-walkingDistance`} className="block text-sm font-medium mb-1">
+                            Walking distance (m)
+                        </label>
+                        <input
+                            id={`${type}-walkingDistance`}
+                            type="number"
+                            min={0}
+                            placeholder="e.g. 25"
+                            className="mt-1 block w-full p-2.5 shadow text-base"
+                            {...register(`${type}.walkingDistance`)}
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium mb-2">Difficult parking?</label>
+                        <div className="flex gap-2">
+                            <Controller
+                                name={`${type}.parkingDifficult`}
+                                control={control}
+                                render={({ field }) => (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => field.onChange(true)}
+                                            className={`px-5 py-2 rounded-md text-sm ${field.value ? "bg-blue-500 text-white" : "bg-white"}`}
+                                        >
+                                            Yes
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => field.onChange(false)}
+                                            className={`px-5 py-2 rounded-md text-sm ${!field.value ? "bg-blue-500 text-white" : "bg-white"}`}
+                                        >
+                                            No
+                                        </button>
+                                    </>
+                                )}
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium mb-2">Narrow stairs?</label>
+                        <div className="flex gap-2">
+                            <Controller
+                                name={`${type}.narrowStairs`}
+                                control={control}
+                                render={({ field }) => (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => field.onChange(true)}
+                                            className={`px-5 py-2 rounded-md text-sm ${field.value ? "bg-blue-500 text-white" : "bg-white"}`}
+                                        >
+                                            Yes
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => field.onChange(false)}
+                                            className={`px-5 py-2 rounded-md text-sm ${!field.value ? "bg-blue-500 text-white" : "bg-white"}`}
+                                        >
+                                            No
+                                        </button>
+                                    </>
+                                )}
+                            />
+                        </div>
+                    </div>
+                </div>
             </div>}
 
         </div>

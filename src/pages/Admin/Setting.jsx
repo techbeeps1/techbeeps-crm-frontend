@@ -4,7 +4,8 @@ import MoneyFormatSettings from './CurrencySetting';
 import LogoUploadForm from './Logo';
 import Header from './Header';
 import SystemReleaseAudit from './SystemReleaseAudit';
-import { MdShield } from 'react-icons/md';
+import PricingSettingsPage from './PricingSettings/PricingSettingsPage';
+import { MdShield, MdCalculate } from 'react-icons/md';
 import { UserContext } from '../../UserContext';
 import { toast } from 'react-toastify';
 import axios from 'axios';
@@ -36,6 +37,7 @@ const AppSettings = () => {
   const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('tab') === 'rollback' || params.get('tab') === 'release') return 4;
+    if (params.get('tab') === 'pricing' || params.get('tab') === 'pricing-v3') return 5;
     return 0;
   });
   const { userData } = useContext(UserContext) || {};
@@ -191,6 +193,12 @@ const AppSettings = () => {
       shortTitle: 'Release Gate',
       icon: MdShield,
       desc: 'System health & disaster recovery',
+    }, {
+      id: 5,
+      title: 'Pricing Engine v3 Rules',
+      shortTitle: 'Pricing v3',
+      icon: MdCalculate,
+      desc: 'Versioned rates, simulation & audit',
     }] : []),
   ];
 
@@ -382,6 +390,8 @@ const AppSettings = () => {
         );
       case 4:
         return <SystemReleaseAudit />;
+      case 5:
+        return <PricingSettingsPage />;
       default:
         return null;
     }

@@ -73,6 +73,7 @@ const PricingSettingsPage: React.FC = () => {
   const [simulationResults, setSimulationResults] = useState<SimulationRow[] | null>(null);
   const [diffLoading, setDiffLoading] = useState<boolean>(false);
   const [diffResults, setDiffResults] = useState<Array<{ path: string; oldValue: any; newValue: any }> | null>(null);
+  const [auditLog, setAuditLog] = useState<any[]>([]);
 
   const fetchInitial = async () => {
     setLoading(true);
@@ -90,6 +91,16 @@ const PricingSettingsPage: React.FC = () => {
         setSelectedVersion(ver);
         setActiveVersionNum(ver);
         setIsActiveVersion(Boolean(activeRes.data.isActive));
+        if (Array.isArray(activeRes.data.auditLog)) {
+          setAuditLog(activeRes.data.auditLog);
+        } else {
+          try {
+            const vRes = await axios.get(`${apiPath}/api/pricing-v3/settings/version/${ver}`);
+            setAuditLog(Array.isArray(vRes.data?.version?.auditLog) ? vRes.data.version.auditLog : []);
+          } catch {
+            setAuditLog([]);
+          }
+        }
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to load Pricing Engine v3 settings');
@@ -108,6 +119,7 @@ const PricingSettingsPage: React.FC = () => {
       const res = await axios.get(`${apiPath}/api/pricing-v3/settings/version/${vNum}`);
       if (res.data?.version) {
         setSettingsData(res.data.version.settings || {});
+        setAuditLog(Array.isArray(res.data.version.auditLog) ? res.data.version.auditLog : []);
         setIsActiveVersion(Boolean(res.data.version.isActive));
       }
     } catch (err: any) {
@@ -558,6 +570,54 @@ const PricingSettingsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* C25: Version Audit Log (Who, When, Key, Old -> New) */}
+      <div className="mt-6 rounded-xl border border-stroke bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-base font-bold text-black dark:text-white">
+            Audit Log — Version v{selectedVersion} Change History
+          </h3>
+          <span className="text-xs text-gray-500">
+            {auditLog.length} recorded change(s)
+          </span>
+        </div>
+        {auditLog.length === 0 ? (
+          <p className="text-xs text-gray-500 py-2">
+            No setting changes recorded yet on v{selectedVersion}. Saving a change logs who changed what, when, old value, and new value.
+          </p>
+        ) : (
+          <div className="max-h-64 overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b text-[11px] uppercase text-gray-500">
+                  <th className="py-2 pr-3">When</th>
+                  <th className="py-2 pr-3">Who</th>
+                  <th className="py-2 pr-3">Setting Key</th>
+                  <th className="py-2 pr-3">Old Value</th>
+                  <th className="py-2">New Value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {[...auditLog].reverse().map((entry: any, idx: number) => (
+                  <tr key={idx}>
+                    <td className="py-2 pr-3 whitespace-nowrap text-gray-600">
+                      {entry.changedAt ? new Date(entry.changedAt).toLocaleString() : '—'}
+                    </td>
+                    <td className="py-2 pr-3 font-medium text-gray-800 dark:text-gray-200">
+                      {entry.changedByName || 'Admin'}
+                    </td>
+                    <td className="py-2 pr-3 font-mono text-indigo-700 dark:text-indigo-400">
+                      {entry.field}
+                    </td>
+                    <td className="py-2 pr-3 text-red-600">{JSON.stringify(entry.oldValue)}</td>
+                    <td className="py-2 font-semibold text-green-600">{JSON.stringify(entry.newValue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {/* Diff Viewer Modal */}
       {diffResults && (

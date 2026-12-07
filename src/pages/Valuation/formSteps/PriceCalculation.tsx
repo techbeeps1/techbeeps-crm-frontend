@@ -248,20 +248,23 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
     const calculateRoute = async (
         startCoords: [number, number],
         endCoords: [number, number],
-    ): Promise<RouteCalculationResult> => {
+        waypoints: [number, number][] = [],
+    ): Promise<RouteCalculationResult & { detourKm?: number; detourMinutes?: number }> => {
         let backendError = '';
 
         // Tier 1: Backend Driving Directions Proxy (OpenRouteService + OSRM)
         try {
             const res = await axios.post(
                 `${apiPath}/api/routing/directions`,
-                { startCoords, endCoords },
+                { startCoords, endCoords, waypoints },
                 { timeout: 8000 }
             );
             if (res.data?.success && typeof res.data.distanceKm === 'number') {
                 return {
                     distanceKm: res.data.distanceKm,
                     durationHours: res.data.durationHours || 0,
+                    detourKm: Number(res.data.detourKm || 0),
+                    detourMinutes: Number(res.data.detourMinutes || 0),
                     source: res.data.source || 'ORS',
                     isFallback: Boolean(res.data.isFallback),
                     status: res.data.status || 'CONFIRMED_ROAD',
@@ -274,20 +277,36 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
 
         // Tier 2: Direct OSRM Routing
         try {
-            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startCoords[0]},${startCoords[1]};${endCoords[0]},${endCoords[1]}?overview=false`;
+            const allPoints = [startCoords, ...waypoints, endCoords].map((c) => `${c[0]},${c[1]}`).join(';');
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${allPoints}?overview=false`;
             const res = await axios.get(osrmUrl, { timeout: 5000 });
             if (res.data?.routes?.length > 0) {
                 const route = res.data.routes[0];
+                let detourKm = 0;
+                let detourMinutes = 0;
+                if (waypoints.length > 0) {
+                    const directRes = await axios.get(
+                        `https://router.project-osrm.org/route/v1/driving/${startCoords[0]},${startCoords[1]};${endCoords[0]},${endCoords[1]}?overview=false`,
+                        { timeout: 5000 }
+                    );
+                    const directRoute = directRes.data?.routes?.[0];
+                    if (directRoute) {
+                        detourKm = Math.max(0, (route.distance - directRoute.distance) / 1000);
+                        detourMinutes = Math.max(0, Math.round((route.duration - directRoute.duration) / 60));
+                    }
+                }
                 return {
                     distanceKm: route.distance / 1000,
                     durationHours: route.duration / 3600,
+                    detourKm,
+                    detourMinutes,
                     source: 'OSRM',
                     isFallback: false,
                     status: 'CONFIRMED_ROAD',
                 };
             }
         } catch (e) {
-            // Do not silently fall back to Haversine (A3.3)
+            // Do not silently fall back to Haversine (A3.3 / C5)
         }
 
         throw new Error(backendError || 'Route calculation failed. Routing services are unavailable.');
@@ -347,9 +366,34 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 return;
             }
 
-            const route = await calculateRoute(startCoords, endCoords);
+            const extraStops: any[] = Array.isArray(watch('extraStops')) ? watch('extraStops') : [];
+            const waypoints: [number, number][] = [];
+            for (let i = 0; i < extraStops.length; i++) {
+                const st = extraStops[i];
+                if (st && (st.city || st.postcode || st.street)) {
+                    const wpCoords = await geocodeAddress(st);
+                    if (!wpCoords) {
+                        setRouteError(`Unable to resolve coordinates for Extra Stop #${i + 1}.`);
+                        setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                        return;
+                    }
+                    waypoints.push(wpCoords);
+                }
+            }
+
+            const route = await calculateRoute(startCoords, endCoords, waypoints);
             if (currentReqId !== routeRequestId.current) {
                 return;
+            }
+            if (waypoints.length > 0 && extraStops.length > 0) {
+                const perStopKm = Number(((route.detourKm || 0) / waypoints.length).toFixed(2));
+                const perStopMin = Math.round((route.detourMinutes || 0) / waypoints.length);
+                const updatedStops = extraStops.map((st: any) => ({
+                    ...st,
+                    detourKm: st && (st.city || st.postcode || st.street) ? perStopKm : 0,
+                    detourMinutes: st && (st.city || st.postcode || st.street) ? perStopMin : 0,
+                }));
+                setValue('extraStops', updatedStops, { shouldDirty: true });
             }
             lastAddressKey.current = addressKey;
             setRouteError(null);
@@ -635,6 +679,109 @@ useEffect(() => {
                 <h3 className="text-xl font-medium">Total Price {useEngineV3Primary && engineV3Price !== null ? '(Engine v3)' : ''}: </h3>
                 <span className="text-lg font-bold">{formatCurrency(totalPrice || 0)}</span>
             </div>
+            </div>
+            {/* C5: Extra Stops & Server-Side Detour Routing */}
+            <div className="my-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span className="text-sm font-semibold text-slate-800">Extra Stops (Server-Side Detour Routing)</span>
+                    <div className="flex gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const cur = Array.isArray(watch('extraStops')) ? watch('extraStops') : [];
+                                setValue('extraStops', [...cur, { postcode: '', city: '', m3: 5, floor: 0, hasElevator: false, costs: 0, detourKm: 0, detourMinutes: 0 }], { shouldDirty: true });
+                            }}
+                            className="rounded bg-slate-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700"
+                        >
+                            + Add Extra Stop
+                        </button>
+                        {Array.isArray(watch('extraStops')) && watch('extraStops').length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => getDistanceAndTime(true)}
+                                disabled={isCalculatingDistance}
+                                className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            >
+                                {isCalculatingDistance ? 'Routing...' : 'Recalculate Route & Detours'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+                {Array.isArray(watch('extraStops')) && watch('extraStops').map((stop: any, idx: number) => (
+                    <div key={idx} className="mt-2 grid grid-cols-2 sm:grid-cols-7 gap-2 items-center bg-white p-2 rounded border border-slate-200 text-xs">
+                        <input
+                            type="text"
+                            placeholder="Postcode"
+                            value={stop?.postcode || ''}
+                            onChange={(e) => {
+                                const cur = [...(watch('extraStops') || [])];
+                                cur[idx] = { ...cur[idx], postcode: e.target.value };
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="p-1.5 border rounded"
+                        />
+                        <input
+                            type="text"
+                            placeholder="City"
+                            value={stop?.city || ''}
+                            onChange={(e) => {
+                                const cur = [...(watch('extraStops') || [])];
+                                cur[idx] = { ...cur[idx], city: e.target.value };
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="p-1.5 border rounded"
+                        />
+                        <input
+                            type="number"
+                            min={0}
+                            placeholder="m³"
+                            value={stop?.m3 ?? 5}
+                            onChange={(e) => {
+                                const cur = [...(watch('extraStops') || [])];
+                                cur[idx] = { ...cur[idx], m3: Number(e.target.value) || 0 };
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="p-1.5 border rounded"
+                        />
+                        <input
+                            type="number"
+                            min={0}
+                            placeholder="Floor"
+                            value={stop?.floor ?? 0}
+                            onChange={(e) => {
+                                const cur = [...(watch('extraStops') || [])];
+                                cur[idx] = { ...cur[idx], floor: Number(e.target.value) || 0 };
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="p-1.5 border rounded"
+                        />
+                        <input
+                            type="number"
+                            min={0}
+                            placeholder="Costs €"
+                            value={stop?.costs ?? 0}
+                            onChange={(e) => {
+                                const cur = [...(watch('extraStops') || [])];
+                                cur[idx] = { ...cur[idx], costs: Number(e.target.value) || 0 };
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="p-1.5 border rounded"
+                        />
+                        <div className="text-slate-600 font-medium">
+                            Detour: {stop?.detourKm || 0} km / {stop?.detourMinutes || 0} min
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const cur = (watch('extraStops') || []).filter((_: any, i: number) => i !== idx);
+                                setValue('extraStops', cur, { shouldDirty: true });
+                            }}
+                            className="text-red-600 font-semibold hover:underline"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                ))}
             </div>
             <PricingV3AdviceWidget
                 isMovingLiftSelected={isMovingLiftSelected}
