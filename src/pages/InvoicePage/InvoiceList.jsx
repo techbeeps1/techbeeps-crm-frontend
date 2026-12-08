@@ -91,21 +91,39 @@ const InvoiceList = ({ customerId }) => {
 
   // Search, Sorting, and Pagination state
   const [searchTerm, setSearchTerm] = useState('');
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [entriesPerPage, setEntriesPerPage] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalInvoices, setTotalInvoices] = useState(0);
+  const [serverTotalPages, setServerTotalPages] = useState(1);
   const [sortConfig, setSortConfig] = useState({ key: 'index', direction: 'desc' });
 
   let navigate = useNavigate();
   const { id, role, userData, isAdmin } = useContext(UserContext) || {};
   const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const handleAllInvoice = async () => {
     try {
+      const params = new URLSearchParams({
+        customer: customerId || '',
+        page: String(currentPage),
+        limit: String(entriesPerPage),
+      });
+      if (debouncedSearch.trim()) {
+        params.set('search', debouncedSearch.trim());
+      }
       const response = await axios.get(
-        `${apiPath}/invoice/invoiceList?customer=${customerId || ''}`,
+        `${apiPath}/invoice/invoiceList?${params.toString()}`,
       );
       const data = response['data']?.invoiceData || [];
       setInvoiceData(data);
+      setTotalInvoices(typeof response.data?.totalInvoices === 'number' ? response.data.totalInvoices : data.length);
+      setServerTotalPages(response.data?.totalPages || 1);
     } catch (err) {
       setError('Failed to fetch invoices. Please try again later.');
       console.error(err);
@@ -113,6 +131,10 @@ const InvoiceList = ({ customerId }) => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    handleAllInvoice();
+  }, [customerId, currentPage, entriesPerPage, debouncedSearch]);
 
   const openDeleteModal = (item) => {
     setSelectedAgent(item);
@@ -148,10 +170,6 @@ const InvoiceList = ({ customerId }) => {
       closeDeleteModal();
     }
   };
-
-  useEffect(() => {
-    handleAllInvoice();
-  }, [customerId]);
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({
@@ -226,11 +244,8 @@ const InvoiceList = ({ customerId }) => {
     return sorted;
   }, [filteredData, sortConfig]);
 
-  const totalPages = Math.ceil(sortedData.length / entriesPerPage) || 1;
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * entriesPerPage;
-    return sortedData.slice(startIndex, startIndex + entriesPerPage);
-  }, [sortedData, currentPage, entriesPerPage]);
+  const totalPages = Math.max(1, serverTotalPages);
+  const paginatedData = sortedData;
 
   if (loading && invoiceData.length === 0) {
     return <Loader />;
@@ -433,35 +448,6 @@ const InvoiceList = ({ customerId }) => {
                           >
                             <RemoveRedEyeIcon style={{ fontSize: 18 }} />
                           </button>
-
-                          {isUserAdmin && (
-                            (() => {
-                              const isImmutable = ['sent', 'paid', 'partially paid', 'partially_paid', 'completed', 'overdue'].includes(
-                                String(item?.Status || '').toLowerCase()
-                              );
-                              return isImmutable ? (
-                                <span title="Finalized invoices are legally immutable and cannot be deleted. Please issue a Credit Note.">
-                                  <button
-                                    disabled
-                                    className="p-2 rounded-lg bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed shadow-none opacity-40"
-                                  >
-                                    <DeleteIcon style={{ fontSize: 18 }} />
-                                  </button>
-                                </span>
-                              ) : (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openDeleteModal(item);
-                                  }}
-                                  title="Delete Invoice"
-                                  className="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-600 hover:text-white transition-all shadow-sm cursor-pointer"
-                                >
-                                  <DeleteIcon style={{ fontSize: 18 }} />
-                                </button>
-                              );
-                            })()
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -479,11 +465,27 @@ const InvoiceList = ({ customerId }) => {
         </div>
 
         {/* Pagination Controls */}
-        {sortedData.length > entriesPerPage && (
-          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>
-              Showing {(currentPage - 1) * entriesPerPage + 1} to {Math.min(currentPage * entriesPerPage, sortedData.length)} of {sortedData.length} entries
-            </span>
+        {(totalInvoices > entriesPerPage || totalPages > 1 || sortedData.length > 0) && (
+          <div className="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+            <div className="flex items-center gap-2">
+              <span>Show</span>
+              <select
+                value={entriesPerPage}
+                onChange={(e) => {
+                  setEntriesPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="bg-white border border-slate-200 rounded-lg px-2 py-1 font-semibold focus:outline-none"
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span>
+                Showing {totalInvoices === 0 ? 0 : (currentPage - 1) * entriesPerPage + 1} to {Math.min(currentPage * entriesPerPage, totalInvoices)} of {totalInvoices} entries
+              </span>
+            </div>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}

@@ -15,6 +15,8 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import CloseIcon from '@mui/icons-material/Close';
+import DeleteIcon from '@mui/icons-material/Delete';
+import { Dialog } from '@mui/material';
 import { apiPath } from '../../../apiPath';
 import Loader from '../../common/Loader';
 import InvoicePopup from './Invoicing';
@@ -27,6 +29,8 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [openPopup, setOpenPopup] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { symbol: currencySymbol, code: currencyCode } = useCurrency();
 
   const { role, userData, isAdmin } = useContext(UserContext) || {};
@@ -116,6 +120,24 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
       await axios.post(`${apiPath}/api/activities`, activityData);
     } catch (error) {
       console.error('Activity error:', error);
+    }
+  };
+
+  const handleDeleteInvoice = async () => {
+    if (!Id) return;
+    setDeleting(true);
+    try {
+      const token = localStorage.getItem('token');
+      await axios.delete(`${apiPath}/invoice/deleteInvoice/${Id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      toast.success('Invoice moved to trash (soft-deleted)');
+      setDeleteModalOpen(false);
+      navigate('/invoices');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.response?.data?.msg || err.message || 'Failed to delete invoice');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -249,13 +271,23 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
                   </button>
                 </span>
               ) : (
-                <button
-                  onClick={() => navigate(`/invoice/${Id}`)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer active:scale-95"
-                >
-                  <EditIcon fontSize="small" />
-                  <span>Edit</span>
-                </button>
+                <>
+                  <button
+                    onClick={() => navigate(`/invoice/${Id}`)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer active:scale-95"
+                  >
+                    <EditIcon fontSize="small" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer active:scale-95"
+                  >
+                    <DeleteIcon fontSize="small" />
+                    <span>Delete</span>
+                  </button>
+                </>
               );
             })()
           )}
@@ -784,6 +816,36 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
         SendInvoice={SendInvoice}
         onClose={() => setOpenPopup(false)}
       />
+
+      <Dialog open={deleteModalOpen} onClose={() => !deleting && setDeleteModalOpen(false)} maxWidth="xs" fullWidth>
+        <div className="p-6 dark:bg-boxdark dark:text-white text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-600 mx-auto flex items-center justify-center">
+            <DeleteIcon />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Invoice?</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Are you sure you want to move Invoice #{data?.index || 'Draft'} to trash? Administrators can restore it from Settings &gt; Trash &amp; Restore.
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDeleteModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleDeleteInvoice}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              {deleting ? 'Deleting...' : 'Move to Trash'}
+            </button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 };

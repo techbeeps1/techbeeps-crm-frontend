@@ -9,6 +9,18 @@ const Customers = () => {
   const [customersList, setCustomersList] = useState([] as any);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sortConfig, setSortConfig] = useState({ key: 'customerIndex', direction: 'desc' });
+  const [totalCustomers, setTotalCustomers] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   async function fetchCustomers() {
     setLoading(true);
@@ -16,11 +28,27 @@ const Customers = () => {
     try {
       const token = localStorage.getItem('token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const params = new URLSearchParams({
+        type: 'Customer',
+        page: String(page),
+        limit: String(limit),
+        sortField: sortConfig.key,
+        sortOrder: sortConfig.direction,
+      });
+      if (debouncedSearch.trim()) {
+        params.set('search', debouncedSearch.trim());
+      }
       const response = await axios.get(
-        `${apiPath}/customer/customerList?type=Customer`,
+        `${apiPath}/customer/customerList?${params.toString()}`,
         { headers }
       );
       setCustomersList(response.data.customers || []);
+      setTotalCustomers(
+        typeof response.data.totalCustomers === 'number'
+          ? response.data.totalCustomers
+          : (response.data.customers || []).length
+      );
+      setTotalPages(response.data.totalPages || 1);
     } catch (err: any) {
       console.error('Error fetching customers:', err);
       setError(err.response?.data?.message || err.message || 'Failed to connect and fetch customers');
@@ -31,7 +59,9 @@ const Customers = () => {
 
   useEffect(() => {
     fetchCustomers();
+  }, [page, limit, debouncedSearch, sortConfig]);
 
+  useEffect(() => {
     const handleReconnected = () => {
       fetchCustomers();
     };
@@ -39,7 +69,7 @@ const Customers = () => {
     return () => {
       window.removeEventListener('app:network-reconnected', handleReconnected);
     };
-  }, []);
+  }, [page, limit, debouncedSearch, sortConfig]);
 
   if (loading && (!customersList || customersList.length === 0)) {
     return <Loader />;
@@ -59,7 +89,30 @@ const Customers = () => {
 
   return (
     <div className="w-full min-h-[calc(100vh-84px)] bg-slate-50/50 dark:bg-boxdark-2">
-      <CustomerList data={customersList} fetchCustomer={fetchCustomers} type="Customer" />
+      <CustomerList
+        data={customersList}
+        fetchCustomer={fetchCustomers}
+        type="Customer"
+        serverPagination={{
+          currentPage: page,
+          totalPages,
+          totalCount: totalCustomers,
+          entriesPerPage: limit,
+          onPageChange: setPage,
+          onEntriesPerPageChange: (nextLimit: number) => {
+            setLimit(nextLimit);
+            setPage(1);
+          },
+          onSearchChange: (nextSearch: string) => {
+            setSearch(nextSearch);
+            setPage(1);
+          },
+          onSortChange: (nextSort: { key: string; direction: string }) => {
+            setSortConfig(nextSort);
+            setPage(1);
+          },
+        }}
+      />
     </div>
   );
 };

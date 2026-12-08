@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
 import axios from 'axios';
 import { chatApiPath, apiPath } from '../../apiPath';
+import { getAvailableSettings } from '../utils/availableSettingsCache';
 
 interface Notification {
     _id: string;
@@ -48,7 +49,7 @@ export const EmailProvider: React.FC<EmailProviderProps> = ({ children }) => {
     };
     const fetchTemplates = async () => {
         try {
-            const response = await axios.get(`${apiPath}/api/available-settings`);
+            const response = await getAvailableSettings();
             setSettings(response.data);
             console.log(response.data);
         } catch (error: any) {

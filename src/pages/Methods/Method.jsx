@@ -1,14 +1,12 @@
-import React, { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../Admin/Header';
 import Packages from './Package';
 import Salesgroup from './Salegroup/Salesgroup';
-import Reporting from './Reporting/Reporting';
 import EmailTemplateList from './EmailTemplates/EmailTemplateList';
 import {
   MdInventory2,
   MdSummarize,
-  MdDescription,
   MdGroups,
   MdChevronRight,
   MdWarningAmber,
@@ -17,6 +15,7 @@ import {
 
 const Method = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const navItems = useMemo(
     () => [
@@ -27,14 +26,6 @@ const Method = () => {
         shortTitle: 'Packages',
         icon: MdInventory2,
         desc: 'Preconfigured service bundles',
-      },
-      {
-        id: 1,
-        slug: 'document-templates',
-        title: 'Document Templates',
-        shortTitle: 'Doc Templates',
-        icon: MdDescription,
-        desc: 'Report & document layouts',
       },
       {
         id: 2,
@@ -57,6 +48,12 @@ const Method = () => {
   );
 
   const rawTab = (searchParams.get('tab') || '').toLowerCase().trim();
+
+  useEffect(() => {
+    if (['1', 'document-templates', 'doctemplates', 'templates', 'documents', 'customer-reporting', 'reporting'].includes(rawTab)) {
+      navigate('/settings?tab=document-templates', { replace: true });
+    }
+  }, [rawTab, navigate]);
 
   // Determine active tab or detect safe-state condition
   const { activeTab, isDeprecatedOrInvalid, requestedTab } = useMemo(() => {
@@ -122,7 +119,7 @@ const Method = () => {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => handleSelectTab(1)}
+              onClick={() => navigate('/settings?tab=document-templates')}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-primary/90 transition-all cursor-pointer"
             >
               <span>Open Document Templates</span>
@@ -143,8 +140,6 @@ const Method = () => {
     switch (activeTab) {
       case 0:
         return <Packages />;
-      case 1:
-        return <Reporting />;
       case 2:
         return <EmailTemplateList />;
       case 3:

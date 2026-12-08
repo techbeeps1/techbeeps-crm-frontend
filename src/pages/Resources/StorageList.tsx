@@ -71,6 +71,9 @@ const StorageList: React.FC<any> = ({ customerId }) => {
     const [isRecurringBillingOpen, setIsRecurringBillingOpen] = useState<boolean>(false);
 
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [typeFilter, setTypeFilter] = useState('all');
+    const [warehouseFilter, setWarehouseFilter] = useState('all');
     const [entriesPerPage, setEntriesPerPage] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>({
@@ -168,31 +171,71 @@ const StorageList: React.FC<any> = ({ customerId }) => {
         }));
     };
 
+    const availableTypes = useMemo(() => {
+        const set = new Set<string>();
+        (data || []).forEach((item: any) => {
+            if (item?.storageType) set.add(String(item.storageType));
+        });
+        return Array.from(set).sort();
+    }, [data]);
+
+    const availableStatuses = useMemo(() => {
+        const set = new Set<string>();
+        (data || []).forEach((item: any) => {
+            if (item?.storageStatus) set.add(String(item.storageStatus));
+        });
+        return Array.from(set).sort();
+    }, [data]);
+
+    const availableWarehouses = useMemo(() => {
+        const map = new Map<string, string>();
+        (warehouse || []).forEach((w: any) => {
+            if (w?._id && (w?.name || w?.city)) map.set(String(w._id), w.name || w.city);
+        });
+        (data || []).forEach((item: any) => {
+            if (item?.warehouse?._id && (item.warehouse.name || item.warehouse.city)) {
+                map.set(String(item.warehouse._id), item.warehouse.name || item.warehouse.city);
+            }
+        });
+        return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+    }, [warehouse, data]);
+
     const filteredData = useMemo(() => {
         if (!data || !Array.isArray(data)) return [];
+        const query = searchTerm.toLowerCase().trim();
         return data.filter((item: any) => {
-            const code = (item?.storageCode || '').toLowerCase();
-            const type = (item?.storageType || '').toLowerCase();
-            const customerName = `${item?.customer?.firstName || ''} ${item?.customer?.lastName || ''}`.toLowerCase();
-            const cubicMeter = (item?.cubicMeter ? `${item.cubicMeter}` : '').toLowerCase();
-            const email = (item?.customer?.email || '').toLowerCase();
-            const contact = (item?.customer?.contact || item?.customer?.mobile || '').toLowerCase();
-            const warehouseName = (item?.warehouse?.name || item?.warehouse?.city || '').toLowerCase();
-            const country = (item?.customer?.address?.[0]?.country || '').toLowerCase();
-            const query = searchTerm.toLowerCase();
+            if (statusFilter !== 'all' && String(item?.storageStatus || '').toLowerCase() !== statusFilter.toLowerCase()) {
+                return false;
+            }
+            if (typeFilter !== 'all' && String(item?.storageType || '').toLowerCase() !== typeFilter.toLowerCase()) {
+                return false;
+            }
+            if (warehouseFilter !== 'all' && String(item?.warehouse?._id || '') !== warehouseFilter) {
+                return false;
+            }
+            if (!query) return true;
+
+            const code = String(item?.storageCode || '').toLowerCase();
+            const unitName = String(item?.name || item?.storageName || item?.storageLocation?.name || '').toLowerCase();
+            const type = String(item?.storageType || '').toLowerCase();
+            const status = String(item?.storageStatus || '').toLowerCase();
+            const customerName = `${item?.customer?.firstName || ''} ${item?.customer?.lastName || ''} ${item?.customer?.companyName || ''}`.toLowerCase();
+            const cubicMeter = String(item?.cubicMeter || '').toLowerCase();
+            const email = String(item?.customer?.email || '').toLowerCase();
+            const warehouseName = String(item?.warehouse?.name || item?.warehouse?.city || '').toLowerCase();
 
             return (
                 code.includes(query) ||
+                unitName.includes(query) ||
                 type.includes(query) ||
+                status.includes(query) ||
                 customerName.includes(query) ||
                 email.includes(query) ||
-                contact.includes(query) ||
                 cubicMeter.includes(query) ||
-                warehouseName.includes(query) ||
-                country.includes(query)
+                warehouseName.includes(query)
             );
         });
-    }, [data, searchTerm]);
+    }, [data, searchTerm, statusFilter, typeFilter, warehouseFilter]);
 
     const sortedData = useMemo(() => {
         const sorted = [...filteredData];
@@ -206,22 +249,26 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                 valA = a?.storageCode || '';
                 valB = b?.storageCode || '';
             } else if (sortConfig.key === 'name') {
-                valA = a?.customer?.firstName ? `${a.customer.firstName} ${a.customer.lastName || ''}` : a?.storageCode || '';
-                valB = b?.customer?.firstName ? `${b.customer.firstName} ${b.customer.lastName || ''}` : b?.storageCode || '';
-            } else if (sortConfig.key === 'email') {
-                valA = a?.customer?.email || a?.storageType || '';
-                valB = b?.customer?.email || b?.storageType || '';
-            } else if (sortConfig.key === 'cubicMeter' || sortConfig.key === 'contact') {
-                valA = Number(a?.cubicMeter) || (a?.customer?.contact || a?.customer?.mobile || 0);
-                valB = Number(b?.cubicMeter) || (b?.customer?.contact || b?.customer?.mobile || 0);
-                if (typeof valA === 'number' && typeof valB === 'number') {
-                    if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
-                    if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
-                    return 0;
-                }
-            } else if (sortConfig.key === 'country') {
-                valA = a?.customer?.address?.[0]?.country || a?.warehouse?.city || a?.warehouse?.name || '';
-                valB = b?.customer?.address?.[0]?.country || b?.warehouse?.city || b?.warehouse?.name || '';
+                valA = a?.name || a?.storageName || a?.storageLocation?.name || a?.storageCode || '';
+                valB = b?.name || b?.storageName || b?.storageLocation?.name || b?.storageCode || '';
+            } else if (sortConfig.key === 'customer') {
+                valA = a?.customer ? `${a.customer.firstName || ''} ${a.customer.lastName || ''}`.trim() || a.customer.companyName || '' : '';
+                valB = b?.customer ? `${b.customer.firstName || ''} ${b.customer.lastName || ''}`.trim() || b.customer.companyName || '' : '';
+            } else if (sortConfig.key === 'storageType') {
+                valA = a?.storageType || '';
+                valB = b?.storageType || '';
+            } else if (sortConfig.key === 'storageStatus') {
+                valA = a?.storageStatus || '';
+                valB = b?.storageStatus || '';
+            } else if (sortConfig.key === 'cubicMeter' || sortConfig.key === 'percentageFill') {
+                valA = Number(a?.[sortConfig.key]) || 0;
+                valB = Number(b?.[sortConfig.key]) || 0;
+                if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+                if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+                return 0;
+            } else if (sortConfig.key === 'warehouse') {
+                valA = a?.warehouse?.name || a?.warehouse?.city || '';
+                valB = b?.warehouse?.name || b?.warehouse?.city || '';
             }
 
             if (typeof valA === 'string') valA = valA.toLowerCase();
@@ -271,8 +318,8 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 w-full sm:w-auto">
-                            <div className="relative flex-1 sm:w-64">
+                        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                            <div className="relative flex-1 sm:w-56">
                                 <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style={{ fontSize: 18 }} />
                                 <input
                                     type="text"
@@ -285,6 +332,57 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                     className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-medium"
                                 />
                             </div>
+
+                            <select
+                                aria-label="Filter by storage status"
+                                value={statusFilter}
+                                onChange={(e) => {
+                                    setStatusFilter(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-primary"
+                            >
+                                <option value="all">All Statuses</option>
+                                {availableStatuses.map((s) => (
+                                    <option key={s} value={s}>
+                                        {s === 'free' ? 'Available' : s === 'in_use' ? 'In Use' : s}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                aria-label="Filter by storage type"
+                                value={typeFilter}
+                                onChange={(e) => {
+                                    setTypeFilter(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-primary"
+                            >
+                                <option value="all">All Types</option>
+                                {availableTypes.map((t) => (
+                                    <option key={t} value={t}>
+                                        {t}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                aria-label="Filter by warehouse"
+                                value={warehouseFilter}
+                                onChange={(e) => {
+                                    setWarehouseFilter(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-primary"
+                            >
+                                <option value="all">All Warehouses</option>
+                                {availableWarehouses.map((w) => (
+                                    <option key={w.id} value={w.id}>
+                                        {w.label}
+                                    </option>
+                                ))}
+                            </select>
 
                             {!customerId && (
                                 <div className="flex items-center gap-2">
@@ -309,7 +407,7 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                 <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50/50 select-none">
                                     <th
                                         onClick={() => handleSort('storageCode')}
-                                        className="py-3.5 px-4 text-left cursor-pointer hover:bg-slate-100 transition-colors"
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
                                     >
                                         <div className="flex items-center gap-1">
                                             <span>NUMBER</span>
@@ -318,7 +416,7 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                     </th>
                                     <th
                                         onClick={() => handleSort('name')}
-                                        className="py-3.5 px-4 text-left cursor-pointer hover:bg-slate-100 transition-colors"
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
                                     >
                                         <div className="flex items-center gap-1">
                                             <span>NAME</span>
@@ -326,33 +424,60 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                         </div>
                                     </th>
                                     <th
-                                        onClick={() => handleSort('email')}
-                                        className="py-3.5 px-4 text-left cursor-pointer hover:bg-slate-100 transition-colors"
+                                        onClick={() => handleSort('customer')}
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
                                     >
                                         <div className="flex items-center gap-1">
-                                            <span>EMAIL</span>
+                                            <span>CUSTOMER</span>
+                                            <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
+                                        </div>
+                                    </th>
+                                    <th
+                                        onClick={() => handleSort('storageType')}
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            <span>TYPE</span>
+                                            <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
+                                        </div>
+                                    </th>
+                                    <th
+                                        onClick={() => handleSort('storageStatus')}
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            <span>STATUS</span>
                                             <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
                                         </div>
                                     </th>
                                     <th
                                         onClick={() => handleSort('cubicMeter')}
-                                        className="py-3.5 px-4 text-left cursor-pointer hover:bg-slate-100 transition-colors"
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
                                     >
                                         <div className="flex items-center gap-1">
-                                            <span>VOLUME CAPACITY</span>
+                                            <span>CAPACITY</span>
                                             <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
                                         </div>
                                     </th>
                                     <th
-                                        onClick={() => handleSort('country')}
-                                        className="py-3.5 px-4 text-left cursor-pointer hover:bg-slate-100 transition-colors"
+                                        onClick={() => handleSort('percentageFill')}
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
                                     >
                                         <div className="flex items-center gap-1">
-                                            <span>COUNTRY</span>
+                                            <span>FILL %</span>
                                             <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
                                         </div>
                                     </th>
-                                    <th className="py-3.5 px-4 text-center">ACTION</th>
+                                    <th
+                                        onClick={() => handleSort('warehouse')}
+                                        className="py-3.5 px-3 text-left cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap"
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            <span>WAREHOUSE</span>
+                                            <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
+                                        </div>
+                                    </th>
+                                    <th className="py-3.5 px-3 text-center whitespace-nowrap">ACTION</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 text-sm">
@@ -365,11 +490,14 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                             item?.storageCode
                                         );
                                         const avatarBg = getAvatarBg(index);
-                                        const countryName = item?.customer?.address?.[0]?.country || 
-                                            item?.warehouse?.country || 
-                                            item?.warehouse?.city || 
-                                            item?.warehouse?.name || 
-                                            (item?.storageStatus === 'free' ? 'Available' : 'In Use');
+                                        const unitName = item?.name || item?.storageName || item?.storageLocation?.name || item?.storageCode || '—';
+                                        const customerDisplay = item?.customer
+                                            ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim() || item.customer.companyName || 'Assigned'
+                                            : 'Unassigned';
+                                        const statusRaw = String(item?.storageStatus || 'free').toLowerCase();
+                                        const statusLabel = statusRaw === 'free' ? 'Available' : statusRaw === 'in_use' ? 'In Use' : (item?.storageStatus || 'Available');
+                                        const fillPct = Math.max(0, Math.min(100, Math.round(Number(item?.percentageFill || 0))));
+                                        const warehouseLabel = item?.warehouse?.name || item?.warehouse?.city || '—';
 
                                         return (
                                             <tr
@@ -379,51 +507,62 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                                     isSelected ? 'bg-indigo-50/70 font-medium' : 'hover:bg-slate-50/70'
                                                 }`}
                                             >
-                                                <td className="py-3.5 px-4 font-semibold text-xs text-slate-500">
+                                                <td className="py-3.5 px-3 font-semibold text-xs text-slate-500 whitespace-nowrap">
                                                     #{item?.storageCode || index + 1}
                                                 </td>
 
-                                                <td className="py-3.5 px-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0 ${avatarBg}`}>
+                                                <td className="py-3.5 px-3">
+                                                    <div className="flex items-center gap-2.5">
+                                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0 ${avatarBg}`}>
                                                             {initials}
                                                         </div>
-                                                        <div>
-                                                            <div className="font-semibold text-slate-800 group-hover:text-primary transition-colors">
-                                                                {item?.customer?.firstName 
-                                                                    ? `${item.customer.firstName} ${item.customer.lastName || ''}`
-                                                                    : `${item?.storageCode} (${item?.storageType})`}
-                                                            </div>
-                                                        </div>
+                                                        <span className="font-semibold text-slate-800 group-hover:text-primary transition-colors text-xs whitespace-nowrap">
+                                                            {unitName}
+                                                        </span>
                                                     </div>
                                                 </td>
 
-                                                <td className="py-3.5 px-4 text-slate-600">
-                                                    {item?.customer?.email ? (
-                                                        <div className="flex items-center gap-2">
-                                                            <EmailIcon style={{ fontSize: 16 }} className="text-slate-400" />
-                                                            <span className="truncate max-w-[180px]">{item.customer.email}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="flex items-center gap-2 text-slate-400 italic text-xs">
-                                                            <EmailIcon style={{ fontSize: 16 }} className="text-slate-300" />
-                                                            <span>{item?.storageType ? `${item.storageType} Unit` : 'No email'}</span>
-                                                        </div>
-                                                    )}
+                                                <td className="py-3.5 px-3 text-slate-700 text-xs font-medium whitespace-nowrap">
+                                                    {customerDisplay}
                                                 </td>
 
-                                                <td className="py-3.5 px-4 text-slate-700 font-semibold text-xs">
-                                                    <span>{item?.cubicMeter ? `${item.cubicMeter} m³` : (item?.customer?.contact || item?.customer?.mobile || '-')}</span>
+                                                <td className="py-3.5 px-3 text-slate-600 text-xs capitalize whitespace-nowrap">
+                                                    {item?.storageType || '—'}
                                                 </td>
 
-                                                <td className="py-3.5 px-4">
-                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                                                        <PublicIcon style={{ fontSize: 14 }} className="text-slate-400" />
-                                                        <span>{countryName}</span>
+                                                <td className="py-3.5 px-3 whitespace-nowrap">
+                                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                                        statusRaw === 'free'
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : statusRaw === 'full'
+                                                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                    }`}>
+                                                        {statusLabel}
                                                     </span>
                                                 </td>
 
-                                                <td className="py-3.5 px-4">
+                                                <td className="py-3.5 px-3 text-slate-700 font-semibold text-xs whitespace-nowrap">
+                                                    {item?.cubicMeter ? `${item.cubicMeter} m³` : '—'}
+                                                </td>
+
+                                                <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-14 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                                            <div
+                                                                className={`h-full rounded-full ${fillPct >= 90 ? 'bg-rose-500' : fillPct >= 60 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                                                style={{ width: `${fillPct}%` }}
+                                                            />
+                                                        </div>
+                                                        <span className="font-mono font-bold text-slate-700">{fillPct}%</span>
+                                                    </div>
+                                                </td>
+
+                                                <td className="py-3.5 px-3 text-slate-600 text-xs font-medium whitespace-nowrap">
+                                                    {warehouseLabel}
+                                                </td>
+
+                                                <td className="py-3.5 px-3">
                                                     <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                                                         <button
                                                             onClick={() => setSelectedStaff(item)}
@@ -432,17 +571,6 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                                         >
                                                             <RemoveRedEyeIcon style={{ fontSize: 18 }} />
                                                         </button>
-
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                openDeleteModal(item);
-                                                            }}
-                                                            title="Delete Storage Unit"
-                                                            className="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-600 hover:text-white transition-all shadow-sm cursor-pointer"
-                                                        >
-                                                            <DeleteIcon style={{ fontSize: 18 }} />
-                                                        </button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -450,7 +578,7 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                     })
                                 ) : (
                                     <tr>
-                                        <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                                        <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
                                             No storage units found matching your search.
                                         </td>
                                     </tr>

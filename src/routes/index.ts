@@ -1,40 +1,37 @@
 import { lazy } from 'react';
 
-import Customers from '../pages/customers';
-
-import Communication from '../pages/communication';
-// import Resources from '../pages/resources';
-import CustomerDetail from '../pages/customerDetails/CustomerDetail.jsx';
-import NotificationCard from '../Notification/NotificationPage';
-import Agentslist from '../agents/Agentslist';
-import NewInvoice from "../pages/InvoicePage/NewInvoice"
-import EditInvoice from "../pages/InvoicePage/Editinvoice.jsx";
-import NewOffer from '../pages/Quotes/NewOffer.jsx';
-import Editoffer from '../pages/Quotes/Editoffer.jsx';
-import OfferDetail from '../pages/Quotes/OfferDetail.jsx';
-import Method from '../pages/Methods/Method.jsx';
-import HrmPage from '../pages/HRM/HrmPage.jsx';
-import MyLeavesPage from '../pages/HRM/MyLeavesPage.jsx';
-import MyHoursPage from '../pages/HRM/MyHoursPage.jsx';
-import MyDeclarationsPage from '../pages/HRM/MyDeclarationsPage.jsx';
-import InvoiceDetailpage from '../pages/InvoicePage/InvoiceDetailpage.jsx';
-import TaskPage from '../pages/Taskcomponent/TaskPage.jsx';
-import JobDetailPage from '../pages/Jobpage/JobDetailPage.js';
-import DataComponent from '../pages/DynamicData/DataComponent.js';
-
+const Customers = lazy(() => import('../pages/customers'));
+const Communication = lazy(() => import('../pages/communication'));
+const CustomerDetail = lazy(() => import('../pages/customerDetails/CustomerDetail.jsx'));
+const NotificationCard = lazy(() => import('../Notification/NotificationPage'));
+const Agentslist = lazy(() => import('../agents/Agentslist'));
+const NewInvoice = lazy(() => import('../pages/InvoicePage/NewInvoice'));
+const EditInvoice = lazy(() => import('../pages/InvoicePage/Editinvoice.jsx'));
+const NewOffer = lazy(() => import('../pages/Quotes/NewOffer.jsx'));
+const Editoffer = lazy(() => import('../pages/Quotes/Editoffer.jsx'));
+const OfferDetail = lazy(() => import('../pages/Quotes/OfferDetail.jsx'));
+const Method = lazy(() => import('../pages/Methods/Method.jsx'));
+const HrmPage = lazy(() => import('../pages/HRM/HrmPage.jsx'));
+const MyLeavesPage = lazy(() => import('../pages/HRM/MyLeavesPage.jsx'));
+const MyHoursPage = lazy(() => import('../pages/HRM/MyHoursPage.jsx'));
+const MyDeclarationsPage = lazy(() => import('../pages/HRM/MyDeclarationsPage.jsx'));
+const InvoiceDetailpage = lazy(() => import('../pages/InvoicePage/InvoiceDetailpage.jsx'));
+const TaskPage = lazy(() => import('../pages/Taskcomponent/TaskPage.jsx'));
+const JobDetailPage = lazy(() => import('../pages/Jobpage/JobDetailPage.js'));
+const DataComponent = lazy(() => import('../pages/DynamicData/DataComponent.js'));
 const Calendar = lazy(() => import('../pages/Calendar'));
-import Profile from '../pages/Profile';
-import Settings from '../pages/Settings';
-import PricingSettingsPage from '../pages/Admin/PricingSettings/PricingSettingsPage';
-import Services from '../pages/Admin/Services.js';
-import ResourcesPage from '../pages/Resources/ResourcesPage.js';
-import LeadsPage from '../pages/LeadsPage.js';
-import LeadDetail from '../pages/UserLeads/LeadDetail.js';
-import OffersPage from '../pages/OffersPage.jsx';
-import InvoiceListPage from '../pages/InvoiceListPage.jsx';
-import Jobslider from '../pages/Jobpage/Jobslider.js';
-import WorkPage from '../pages/Work/WorkPage';
-import DamageClaimsPage from '../pages/DamageClaims/DamageClaimsPage.jsx';
+const Profile = lazy(() => import('../pages/Profile'));
+const Settings = lazy(() => import('../pages/Settings'));
+const PricingSettingsPage = lazy(() => import('../pages/Admin/PricingSettings/PricingSettingsPage'));
+const Services = lazy(() => import('../pages/Admin/Services.js'));
+const ResourcesPage = lazy(() => import('../pages/Resources/ResourcesPage.js'));
+const LeadsPage = lazy(() => import('../pages/LeadsPage.js'));
+const LeadDetail = lazy(() => import('../pages/UserLeads/LeadDetail.js'));
+const OffersPage = lazy(() => import('../pages/OffersPage.jsx'));
+const InvoiceListPage = lazy(() => import('../pages/InvoiceListPage.jsx'));
+const Jobslider = lazy(() => import('../pages/Jobpage/Jobslider.js'));
+const WorkPage = lazy(() => import('../pages/Work/WorkPage'));
+const DamageClaimsPage = lazy(() => import('../pages/DamageClaims/DamageClaimsPage.jsx'));
 
 const coreRoutes = [
   {

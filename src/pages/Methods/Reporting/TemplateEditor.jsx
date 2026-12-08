@@ -5,6 +5,7 @@ import EmailEditor from 'react-email-editor';
 import { apiPath } from '../../../../apiPath';
 import { resolveLogoUrl } from '../../../utils/logoUtil';
 import { useForm, Controller } from 'react-hook-form';
+import { toast } from 'react-toastify';
 import {
   MdClose,
   MdDescription,
@@ -22,17 +23,22 @@ const TemplateEditor = ({ open, onClose, templateId }) => {
   const emailEditorRef = useRef(null);
   const [isLoading, setIsLoading] = useState(true);
   const [designJson, setDesignJson] = useState(null);
+  const [htmlDraft, setHtmlDraft] = useState('');
   const [isEditorLoaded, setIsEditorLoaded] = useState(false);
+  const [forceHtmlMode, setForceHtmlMode] = useState(false);
   const [tabIndex, setTabIndex] = useState(0);
   const [data, setData] = useState('');
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const { control, handleSubmit, reset } = useForm();
+  const hasUnlayerDesign = Boolean(designJson && typeof designJson === 'object' && Object.keys(designJson).length > 0);
 
   const fetchTemplate = async () => {
+    setIsLoading(true);
     try {
       const response = await axios.get(`${apiPath}/api/templates/${templateId}`);
-      setDesignJson(response.data.htmlDesign);
+      setDesignJson(response.data.htmlDesign || null);
+      setHtmlDraft(response.data.htmlContent || '');
       setData(response.data);
       reset(response.data);
       setIsLoading(false);
@@ -63,9 +69,17 @@ const TemplateEditor = ({ open, onClose, templateId }) => {
 
   useEffect(() => {
     if (open && templateId) {
+      setTabIndex(0);
+      setIsEditorLoaded(false);
       fetchTemplate();
     }
   }, [open, templateId]);
+
+  useEffect(() => {
+    if (tabIndex !== 1) {
+      setIsEditorLoaded(false);
+    }
+  }, [tabIndex]);
 
   useEffect(() => {
     loadDesign();
@@ -73,6 +87,25 @@ const TemplateEditor = ({ open, onClose, templateId }) => {
 
   const handleSave = () => {
     setSaving(true);
+    if (forceHtmlMode || !hasUnlayerDesign || !emailEditorRef.current?.editor) {
+      axios
+        .put(`${apiPath}/api/templates/${templateId}`, {
+          htmlContent: htmlDraft,
+        })
+        .then((response) => {
+          setData((prev) => ({ ...(typeof prev === 'object' ? prev : {}), htmlContent: htmlDraft }));
+          toast.success('Template saved successfully');
+          setSaving(false);
+          onClose();
+        })
+        .catch((error) => {
+          console.error('Error saving template:', error);
+          toast.error(error?.response?.data?.message || 'Failed to save template');
+          setSaving(false);
+        });
+      return;
+    }
+
     emailEditorRef.current.editor.exportHtml((exportData) => {
       const { design, html } = exportData;
       let cleanHtml = html;
@@ -312,17 +345,56 @@ const TemplateEditor = ({ open, onClose, templateId }) => {
             )}
 
             {tabIndex === 1 && (
-              <div className="h-full min-h-[650px] bg-white rounded-2xl border border-stroke dark:border-strokedark overflow-hidden shadow-xs">
+              <div className="h-full min-h-[650px] bg-white dark:bg-boxdark rounded-2xl border border-stroke dark:border-strokedark overflow-hidden shadow-xs">
+                {!isLoading && hasUnlayerDesign && (
+                  <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-meta-4/30 border-b border-stroke dark:border-strokedark text-xs">
+                    <span className="text-slate-500 font-medium">
+                      {forceHtmlMode ? 'HTML Source & Live Preview Mode' : 'Unlayer Visual Designer'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setForceHtmlMode((v) => !v)}
+                      className="px-3 py-1 rounded-lg border border-stroke dark:border-strokedark bg-white dark:bg-boxdark font-bold text-primary hover:bg-slate-100 cursor-pointer"
+                    >
+                      {forceHtmlMode ? 'Switch to Visual Designer' : 'Switch to HTML Preview / Source'}
+                    </button>
+                  </div>
+                )}
                 {isLoading ? (
                   <div className="flex items-center justify-center h-96">
                     <p className="text-sm font-semibold text-body">Loading template editor...</p>
                   </div>
-                ) : (
+                ) : (hasUnlayerDesign && !forceHtmlMode) ? (
                   <EmailEditor
                     ref={emailEditorRef}
                     onLoad={() => setIsEditorLoaded(true)}
                     minHeight="700px"
                   />
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 h-full">
+                    <div className="flex flex-col space-y-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        HTML Template Source
+                      </span>
+                      <textarea
+                        value={htmlDraft}
+                        onChange={(e) => setHtmlDraft(e.target.value)}
+                        className="w-full flex-1 min-h-[600px] p-3 rounded-xl border border-stroke dark:border-strokedark bg-slate-50 dark:bg-meta-4/30 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-primary"
+                        placeholder="Enter HTML template content..."
+                      />
+                    </div>
+                    <div className="flex flex-col space-y-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Live Visual Preview
+                      </span>
+                      <iframe
+                        title="Template Visual Preview"
+                        sandbox="allow-same-origin"
+                        srcDoc={htmlDraft || '<p style="padding:20px;font-family:sans-serif;color:#64748b;">No HTML content available.</p>'}
+                        className="w-full flex-1 min-h-[600px] rounded-xl border border-stroke dark:border-strokedark bg-white"
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
             )}

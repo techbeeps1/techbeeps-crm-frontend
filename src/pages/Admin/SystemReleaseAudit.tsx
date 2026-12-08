@@ -18,7 +18,7 @@ const SystemReleaseAudit = () => {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [auditData, setAuditData] = useState<any>(null);
 
-  const fetchRollbackAudit = async (mode: 'simulation' | 'live' = 'simulation') => {
+  const fetchRollbackAudit = async (mode: 'simulation' | 'live' = 'simulation', showToast: boolean = true) => {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
@@ -29,11 +29,13 @@ const SystemReleaseAudit = () => {
       );
       if (res.data?.success) {
         setAuditData(res.data.data);
-        toast.success(
-          mode === 'live'
-            ? 'Live release audit completed with 0 errors!'
-            : 'Rollback rehearsal simulation passed with Zero Data Loss!'
-        );
+        if (showToast) {
+          toast.success(
+            mode === 'live'
+              ? 'Live release audit completed with 0 errors!'
+              : 'Rollback rehearsal simulation passed with Zero Data Loss!'
+          );
+        }
       } else {
         toast.error(res.data?.message || 'Audit verification failed');
       }
@@ -46,7 +48,7 @@ const SystemReleaseAudit = () => {
   };
 
   useEffect(() => {
-    fetchRollbackAudit('simulation');
+    fetchRollbackAudit('simulation', false);
   }, []);
 
   const handleDownloadBaselinePdf = async () => {

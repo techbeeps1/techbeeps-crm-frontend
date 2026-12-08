@@ -4,21 +4,21 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import { Toaster } from 'react-hot-toast';
 import Loader from './common/Loader';
 import routes from './routes';
-import ECommerce from './pages/Dashboard/ECommerce';
-import AcceptQuotation from './pages/ActivityModule/AcceptQuotation';
-import UserRoot from './pages/Authentication/UserRoot';
-import ThankYouPage from './pages/ActivityModule/ThankYouPage';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import 'simple-datatables/src/css/style.css';
-import ValuationPage from './pages/Valuation/ValuationPage';
-import NotFound from './pages/NotFound';
 import { UserContext } from './UserContext';
 import { NetworkStatusProvider } from './context/NetworkStatusContext';
 import axios from 'axios';
 import { apiPath } from '../apiPath';
 
 const DefaultLayout = lazy(() => import('./layout/DefaultLayout'));
+const ECommerce = lazy(() => import('./pages/Dashboard/ECommerce'));
+const AcceptQuotation = lazy(() => import('./pages/ActivityModule/AcceptQuotation'));
+const UserRoot = lazy(() => import('./pages/Authentication/UserRoot'));
+const ThankYouPage = lazy(() => import('./pages/ActivityModule/ThankYouPage'));
+const ValuationPage = lazy(() => import('./pages/Valuation/ValuationPage'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 const ProtectedRoute = ({
   access,
@@ -109,6 +109,7 @@ function App() {
           />
           <ToastContainer />
           <ErrorBoundary resetKey={location.pathname + location.search}>
+          <Suspense fallback={<div className="h-screen"><Loader /></div>}>
           <Routes>
             {token ? (
               <>
@@ -151,6 +152,7 @@ function App() {
             <Route path="/quotes/accept/:invoiceId" element={<AcceptQuotation />} />
             <Route path="/thankyou" element={<ThankYouPage />} />
           </Routes>
+          </Suspense>
           </ErrorBoundary>
         </>
       )}

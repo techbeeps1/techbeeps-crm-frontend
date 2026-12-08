@@ -5,6 +5,7 @@ import { apiPath } from '../../../../apiPath';
 import { toast } from 'react-toastify';
 import Loader from '../../../common/Loader';
 import { EmailContext } from '../../../EmailProvider/EmailContext';
+import { getAvailableSettings } from '../../../utils/availableSettingsCache';
 import {
   MdMarkEmailRead,
   MdMailOutline,
@@ -54,8 +55,7 @@ const AppSettingsForm: React.FC = () => {
         toast.error('Failed to load templates.');
       });
 
-    axios
-      .get(`${apiPath}/api/available-settings`)
+    getAvailableSettings()
       .then((response) => {
         const settings = response.data.emailTemplates || {};
         const filteredSettings = Object.fromEntries(

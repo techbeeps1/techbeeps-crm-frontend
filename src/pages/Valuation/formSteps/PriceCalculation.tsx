@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { useFormContext, Controller } from "react-hook-form";
 import { EmailContext } from "../../../EmailProvider/EmailContext";
+import { getAvailableSettings } from "../../../utils/availableSettingsCache";
 import axios from "axios";
 import RelocationCalculation from "../InnerForm/RelocationCalculation";
 import PackingCalculation from "../InnerForm/PackingCalculation";
@@ -40,8 +41,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
 
     useEffect(() => {
         let isMounted = true;
-        axios
-            .get(`${apiPath}/api/available-settings`)
+        getAvailableSettings()
             .then((res) => {
                 if (isMounted && res.data?.standardPrice) {
                     setLocalSettings(res.data);

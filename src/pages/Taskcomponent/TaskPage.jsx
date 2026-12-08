@@ -862,19 +862,6 @@ const TaskPage = ({ jobId }) => {
                             >
                               <RemoveRedEyeIcon style={{ fontSize: 18 }} />
                             </button>
-
-                            {isUserAdmin && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openDeleteModal(item);
-                                }}
-                                title="Delete Task"
-                                className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-600 hover:text-white transition-all shadow-xs cursor-pointer"
-                              >
-                                <DeleteIcon style={{ fontSize: 18 }} />
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>

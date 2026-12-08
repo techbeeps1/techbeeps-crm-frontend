@@ -3,6 +3,7 @@ import axios from "axios";
 import { apiPath, chatApiPath, chatWsUrl } from "../apiPath.tsx";
 import { setSystemTimezone } from "./utils/timezoneUtil";
 import { setCurrencySettings } from "./utils/currencyUtil";
+import { getAvailableSettings } from "./utils/availableSettingsCache";
 
 interface UserContextType {
   userData: any;
@@ -115,7 +116,7 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
 
       // Also sync system timezone and currency from backend
       try {
-        const settingsRes = await axios.get(`${apiPath}/api/available-settings`);
+        const settingsRes = await getAvailableSettings();
         if (settingsRes.status === 200 && settingsRes.data) {
           if (settingsRes.data.timezone) {
             setSystemTimezone(settingsRes.data.timezone);

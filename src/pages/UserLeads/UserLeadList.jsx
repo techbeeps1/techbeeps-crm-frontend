@@ -54,7 +54,7 @@ const STATUS_OPTIONS = [
   },
 ];
 
-const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
+const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPagination = null }) => {
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [open, setOpen] = useState(false);
@@ -74,7 +74,7 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
 
   // Pure Tailwind Search, Sorting, and Pagination state
   const [searchTerm, setSearchTerm] = useState('');
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [entriesPerPage, setEntriesPerPage] = useState(serverPagination?.entriesPerPage || 50);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortConfig, setSortConfig] = useState({ key: 'leadIndex', direction: 'desc' });
   const [statusFilter, setStatusFilter] = useState(() => {
@@ -150,7 +150,7 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
   };
 
   // Dynamic statistics calculation
-  const totalLeads = data ? data.length : 0;
+  const totalLeads = serverPagination ? serverPagination.totalCount : (data ? data.length : 0);
   const newLeads = data ? data.filter(item => item?.status?.toString().toLowerCase() === 'new').length : 0;
   const convertedLeads = data ? data.filter(item => item?.status?.toString().toLowerCase() === 'converted').length : 0;
   const pendingLeads = totalLeads - convertedLeads;
@@ -223,18 +223,30 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
   }, [data, statusFilter, searchTerm, sortConfig]);
 
   // Pagination calculation
-  const totalPages = Math.ceil(processedData.length / entriesPerPage) || 1;
+  const effectivePage = serverPagination ? serverPagination.currentPage : currentPage;
+  const effectiveEntriesPerPage = serverPagination ? serverPagination.entriesPerPage : entriesPerPage;
+  const totalCount = serverPagination ? serverPagination.totalCount : processedData.length;
+  const totalPages = serverPagination
+    ? Math.max(1, serverPagination.totalPages || 1)
+    : (Math.ceil(processedData.length / entriesPerPage) || 1);
   const paginatedData = useMemo(() => {
+    if (serverPagination) {
+      return Array.isArray(data) ? data : [];
+    }
     const validPage = Math.min(currentPage, totalPages);
     const start = Math.max(0, (validPage - 1) * entriesPerPage);
     return processedData.slice(start, start + entriesPerPage);
-  }, [processedData, currentPage, entriesPerPage, totalPages]);
+  }, [serverPagination, data, processedData, currentPage, entriesPerPage, totalPages]);
 
   const handleSort = (key) => {
-    setSortConfig((prev) => ({
+    const nextSort = {
       key,
-      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
-    }));
+      direction: sortConfig.key === key && sortConfig.direction === 'asc' ? 'desc' : 'asc',
+    };
+    setSortConfig(nextSort);
+    if (serverPagination?.onSortChange) {
+      serverPagination.onSortChange(nextSort);
+    }
   };
 
   // Helper for Lead Name initials
@@ -450,17 +462,21 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Show</span>
             <select
-              value={entriesPerPage}
+              value={effectiveEntriesPerPage}
               onChange={(e) => {
-                setEntriesPerPage(Number(e.target.value));
+                const nextLimit = Number(e.target.value);
+                setEntriesPerPage(nextLimit);
                 setCurrentPage(1);
+                if (serverPagination?.onEntriesPerPageChange) {
+                  serverPagination.onEntriesPerPageChange(nextLimit);
+                }
               }}
               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm cursor-pointer"
             >
-              <option value={5}>5</option>
               <option value={10}>10</option>
               <option value={25}>25</option>
               <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
             <span>entries</span>
           </div>
@@ -478,6 +494,9 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
                 onClick={() => {
                   setStatusFilter(tab.id);
                   setCurrentPage(1);
+                  if (serverPagination?.onStatusChange) {
+                    serverPagination.onStatusChange(tab.id);
+                  }
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   (statusFilter === tab.id || (tab.id === 'PIPELINE' && statusFilter === 'ACTIVE'))
@@ -498,8 +517,12 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
               placeholder={`Search ${type}...`}
               value={searchTerm}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
+                const val = e.target.value;
+                setSearchTerm(val);
                 setCurrentPage(1);
+                if (serverPagination?.onSearchChange) {
+                  serverPagination.onSearchChange(val);
+                }
               }}
               className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm placeholder:text-slate-400"
             />
@@ -702,18 +725,6 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
                         >
                           <RemoveRedEyeIcon style={{ fontSize: 18 }} />
                         </button>
-
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setSelectedCustomer(item);
-                            setIsRemoveModalOpen(true);
-                          }}
-                          title="Delete Lead"
-                          className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 dark:hover:text-white transition-all shadow-sm cursor-pointer"
-                        >
-                          <DeleteIcon style={{ fontSize: 18 }} />
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -732,14 +743,17 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
         {/* Pure Tailwind Pagination Footer */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-slate-100 dark:border-strokedark text-xs text-slate-500 dark:text-slate-400">
           <div>
-            Showing {processedData.length > 0 ? (currentPage - 1) * entriesPerPage + 1 : 0} to{' '}
-            {Math.min(currentPage * entriesPerPage, processedData.length)} of {processedData.length} entries
+            Showing {totalCount > 0 ? (effectivePage - 1) * effectiveEntriesPerPage + 1 : 0} to{' '}
+            {Math.min(effectivePage * effectiveEntriesPerPage, totalCount)} of {totalCount} entries
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={effectivePage === 1}
+              onClick={() => {
+                const next = Math.max(effectivePage - 1, 1);
+                serverPagination ? serverPagination.onPageChange(next) : setCurrentPage(next);
+              }}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
             >
               <KeyboardArrowLeftIcon style={{ fontSize: 18 }} />
@@ -748,9 +762,9 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
               <button
                 key={page}
-                onClick={() => setCurrentPage(page)}
+                onClick={() => (serverPagination ? serverPagination.onPageChange(page) : setCurrentPage(page))}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  currentPage === page
+                  effectivePage === page
                     ? 'bg-primary text-white shadow-md shadow-primary/20'
                     : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
@@ -760,8 +774,11 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads" }) => {
             ))}
 
             <button
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              disabled={effectivePage === totalPages || totalPages === 0}
+              onClick={() => {
+                const next = Math.min(effectivePage + 1, totalPages);
+                serverPagination ? serverPagination.onPageChange(next) : setCurrentPage(next);
+              }}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
             >
               <KeyboardArrowRightIcon style={{ fontSize: 18 }} />

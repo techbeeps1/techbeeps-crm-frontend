@@ -5,8 +5,11 @@ import LogoUploadForm from './Logo';
 import Header from './Header';
 import SystemReleaseAudit from './SystemReleaseAudit';
 import PricingSettingsPage from './PricingSettings/PricingSettingsPage';
-import { MdShield, MdCalculate } from 'react-icons/md';
+import TrashRestore from './TrashRestore';
+import Reporting from '../Methods/Reporting/Reporting';
+import { MdShield, MdCalculate, MdDeleteSweep, MdDescription } from 'react-icons/md';
 import { UserContext } from '../../UserContext';
+import { getAvailableSettings } from '../../utils/availableSettingsCache';
 import { toast } from 'react-toastify';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
@@ -38,6 +41,8 @@ const AppSettings = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('tab') === 'rollback' || params.get('tab') === 'release') return 4;
     if (params.get('tab') === 'pricing' || params.get('tab') === 'pricing-v3') return 5;
+    if (params.get('tab') === 'trash' || params.get('tab') === 'restore') return 6;
+    if (['document-templates', 'templates', 'customer-reporting', 'reporting'].includes((params.get('tab') || '').toLowerCase())) return 7;
     return 0;
   });
   const { userData } = useContext(UserContext) || {};
@@ -72,7 +77,7 @@ const AppSettings = () => {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const response = await axios.get(`${apiPath}/api/available-settings`);
+        const response = await getAvailableSettings();
         if (response.status === 200 && response.data) {
           const d = response.data;
           const loadedEmail = d.adminNotificationEmail || userData?.email || '';
@@ -187,6 +192,13 @@ const AppSettings = () => {
       icon: MdOutlineImage,
       desc: 'Official logo & visual identity',
     },
+    {
+      id: 7,
+      title: 'Document Templates',
+      shortTitle: 'Doc Templates',
+      icon: MdDescription,
+      desc: 'PDF quotes, invoices & layouts',
+    },
     ...(userData?.role === 'Admin' || !userData?.role ? [{
       id: 4,
       title: 'Release & Rollback Audit',
@@ -199,6 +211,12 @@ const AppSettings = () => {
       shortTitle: 'Pricing v3',
       icon: MdCalculate,
       desc: 'Versioned rates, simulation & audit',
+    }, {
+      id: 6,
+      title: 'Trash & Restore',
+      shortTitle: 'Trash',
+      icon: MdDeleteSweep,
+      desc: 'Recover soft-deleted records',
     }] : []),
   ];
 
@@ -392,6 +410,10 @@ const AppSettings = () => {
         return <SystemReleaseAudit />;
       case 5:
         return <PricingSettingsPage />;
+      case 6:
+        return <TrashRestore />;
+      case 7:
+        return <Reporting />;
       default:
         return null;
     }

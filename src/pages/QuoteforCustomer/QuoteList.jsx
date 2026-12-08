@@ -42,14 +42,22 @@ const QuoteList = ({ customerId }) => {
 
   // Search, Filter & Pagination states
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [entriesPerPage, setEntriesPerPage] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalFinances, setTotalFinances] = useState(0);
+  const [serverTotalPages, setServerTotalPages] = useState(1);
   const [sortConfig, setSortConfig] = useState({ key: 'index', direction: 'desc' });
 
   const navigate = useNavigate();
   const { role, userData, isAdmin } = useContext(UserContext) || {};
   const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const handleAllInvoice = async () => {
     try {
@@ -57,11 +65,25 @@ const QuoteList = ({ customerId }) => {
       setError(null);
       const token = localStorage.getItem('token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const params = new URLSearchParams({
+        customer: customerId || '',
+        page: String(currentPage),
+        limit: String(entriesPerPage),
+      });
+      if (debouncedSearch.trim()) {
+        params.set('search', debouncedSearch.trim());
+      }
+      if (statusFilter && statusFilter !== 'ALL') {
+        params.set('status', statusFilter);
+      }
       const response = await axios.get(
-        `${apiPath}/finance/financeList?customer=${customerId || ''}`,
+        `${apiPath}/finance/financeList?${params.toString()}`,
         { headers }
       );
-      setData(response.data?.financeData || []);
+      const rows = response.data?.financeData || [];
+      setData(rows);
+      setTotalFinances(typeof response.data?.totalFinances === 'number' ? response.data.totalFinances : rows.length);
+      setServerTotalPages(response.data?.totalPages || 1);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Failed to fetch offers. Please check connection and retry.';
       setError(msg);
@@ -73,7 +95,7 @@ const QuoteList = ({ customerId }) => {
 
   useEffect(() => {
     handleAllInvoice();
-  }, [customerId]);
+  }, [customerId, currentPage, entriesPerPage, debouncedSearch, statusFilter]);
 
   const handleClick = (event, item) => {
     event.stopPropagation();
@@ -167,12 +189,9 @@ const QuoteList = ({ customerId }) => {
     return sorted;
   }, [filteredData, sortConfig]);
 
-  // Pagination logic
-  const totalPages = Math.ceil(sortedData.length / entriesPerPage) || 1;
-  const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * entriesPerPage;
-    return sortedData.slice(start, start + entriesPerPage);
-  }, [sortedData, currentPage, entriesPerPage]);
+  // Pagination logic (server-side)
+  const totalPages = Math.max(1, serverTotalPages);
+  const paginatedData = sortedData;
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({
@@ -674,12 +693,12 @@ const QuoteList = ({ customerId }) => {
               }}
               className="bg-white dark:bg-boxdark border border-slate-200 dark:border-strokedark rounded-lg px-2 py-1 font-semibold focus:outline-none"
             >
-              <option value={5}>5</option>
               <option value={10}>10</option>
               <option value={25}>25</option>
               <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
-            <span>entries per page (Total {sortedData.length})</span>
+            <span>entries per page (Total {totalFinances})</span>
           </div>
 
           <div className="flex items-center gap-2">

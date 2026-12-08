@@ -9,6 +9,7 @@ import {
   setCurrencySettings,
   formatCurrency,
 } from '../../utils/currencyUtil';
+import { getAvailableSettings } from '../../utils/availableSettingsCache';
 import {
   MdOutlinePayments,
   MdCheckCircle,
@@ -34,7 +35,7 @@ const MoneyFormatSettings = () => {
   useEffect(() => {
     const fetchSavedCurrency = async () => {
       try {
-        const res = await axios.get(`${apiPath}/api/available-settings`);
+        const res = await getAvailableSettings();
         if (res.status === 200 && res.data) {
           const d = res.data;
           const code = d.currency || initial.code || 'USD';

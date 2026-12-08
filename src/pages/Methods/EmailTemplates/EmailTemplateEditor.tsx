@@ -4,6 +4,7 @@ import axios from 'axios';
 import EmailEditor from 'react-email-editor';
 import { apiPath } from '../../../../apiPath';
 import { resolveLogoUrl } from '../../../utils/logoUtil';
+import { getAvailableSettings } from '../../../utils/availableSettingsCache';
 import { OPERATIONAL_TRIGGERS } from './EmailTemplateList';
 import { useForm, Controller } from 'react-hook-form';
 import {
@@ -65,7 +66,7 @@ const EmailTemplateEditor: React.FC<TemplateEditorProps> = ({
     try {
       const [response, settingsRes, templatesRes] = await Promise.all([
         axios.get(`${apiPath}/api/reporting/${templateId}`),
-        axios.get(`${apiPath}/api/available-settings`).catch(() => ({ data: {} })),
+        getAvailableSettings().catch(() => ({ data: {} })),
         axios.get(`${apiPath}/api/reporting`).catch(() => ({ data: {} })),
       ]);
       setDesignJson(response.data.htmlDesign);

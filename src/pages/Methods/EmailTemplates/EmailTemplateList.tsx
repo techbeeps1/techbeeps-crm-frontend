@@ -6,6 +6,7 @@ import { apiPath } from '../../../../apiPath';
 import EmailTemplateEditor from './EmailTemplateEditor';
 import Loader from '../../../common/Loader';
 import { EmailContext } from '../../../EmailProvider/EmailContext';
+import { getAvailableSettings } from '../../../utils/availableSettingsCache';
 import { toast } from 'react-toastify';
 import {
   MdEmail,
@@ -135,7 +136,7 @@ const EmailTemplateList: React.FC = () => {
 
   const fetchEmailSettings = async () => {
     try {
-      const response = await axios.get(`${apiPath}/api/available-settings`);
+      const response = await getAvailableSettings();
       const rawSettings = response.data?.emailTemplates || {};
       const filtered = Object.fromEntries(
         Object.entries(rawSettings).filter(([key]) => key !== '_id')
