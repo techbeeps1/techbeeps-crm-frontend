@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import {
   FiAlertTriangle,
   FiFileText,
@@ -197,11 +198,13 @@ export default function DamageClaimsPage() {
 
   // Delete Claim
   const handleDeleteClaim = async (id, claimNum) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete damage claim ${claimNum || ''}? This action cannot be undone.`
-      )
-    ) {
+    const confirmed = await confirmAction({
+      title: 'Delete Damage Claim',
+      message: `Are you sure you want to delete damage claim ${claimNum || ''}? This action cannot be undone.`,
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) {
       return;
     }
 

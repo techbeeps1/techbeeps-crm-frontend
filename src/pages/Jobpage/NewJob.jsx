@@ -28,7 +28,7 @@ import axios from 'axios';
 import Loader from '../../common/Loader';
 import { formatLabel } from '../../utils/labelUtil';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
-import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 
 const NewJob = ({ handler }) => {
   const [open, setOpen] = useState(false);
@@ -36,24 +36,7 @@ const NewJob = ({ handler }) => {
   const [loading, setLoading] = useState(false);
 
   const handleJobAddressLookup = async (prefix) => {
-    const postcode = watch(`${prefix}.postcode`) || '';
-    const houseNumber = watch(`${prefix}.houseNumber`) || '';
-    const addition = watch(`${prefix}.addition`) || '';
-    const country = watch(`${prefix}.country`) || 'Netherlands';
-    if (!postcode || !houseNumber) return;
-
-    try {
-      const res = await lookupDutchAddress({ postcode, houseNumber, addition, country });
-      if (res.success && res.street && res.city) {
-        setValue(`${prefix}.street`, res.street, { shouldValidate: true, shouldDirty: true });
-        setValue(`${prefix}.city`, res.city, { shouldValidate: true, shouldDirty: true });
-        if (!watch(`${prefix}.country`)) {
-          setValue(`${prefix}.country`, 'Netherlands', { shouldValidate: true, shouldDirty: true });
-        }
-      }
-    } catch {
-      // Silent fallback to manual entry
-    }
+    await runDutchAddressLookup({ watch, setValue, prefix });
   };
 
   // Form State
@@ -678,14 +661,14 @@ const NewJob = ({ handler }) => {
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="col-span-2">
+                  <div>
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                      Street <span className="text-red-500">*</span>
+                      Postal Code <span className="text-[10px] text-primary/80">(auto-fills)</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="Damrak"
-                      {...register('load.street', { required: true })}
+                      placeholder="1012 JS"
+                      {...register('load.postcode', { onBlur: () => handleJobAddressLookup('load') })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
@@ -700,9 +683,6 @@ const NewJob = ({ handler }) => {
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                       Addition
@@ -714,14 +694,17 @@ const NewJob = ({ handler }) => {
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
-                  <div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="col-span-2">
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                      Postal Code
+                      Street <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
-                      placeholder="1012 JS"
-                      {...register('load.postcode', { onBlur: () => handleJobAddressLookup('load') })}
+                      placeholder="Damrak"
+                      {...register('load.street', { required: true })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                     />
                   </div>
@@ -818,14 +801,14 @@ const NewJob = ({ handler }) => {
                 {isKnownAddress ? (
                   <>
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="col-span-2">
+                      <div>
                         <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                          Street <span className="text-red-500">*</span>
+                          Postal Code <span className="text-[10px] text-primary/80">(auto-fills)</span>
                         </label>
                         <input
                           type="text"
-                          placeholder="Coolsingel"
-                          {...register('unload.street')}
+                          placeholder="3012 AA"
+                          {...register('unload.postcode', { onBlur: () => handleJobAddressLookup('unload') })}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
@@ -840,9 +823,6 @@ const NewJob = ({ handler }) => {
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                           Addition
@@ -854,14 +834,17 @@ const NewJob = ({ handler }) => {
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>
-                      <div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="col-span-2">
                         <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                          Postal Code
+                          Street <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
-                          placeholder="3012 AA"
-                          {...register('unload.postcode', { onBlur: () => handleJobAddressLookup('unload') })}
+                          placeholder="Coolsingel"
+                          {...register('unload.street')}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs outline-none focus:border-primary"
                         />
                       </div>

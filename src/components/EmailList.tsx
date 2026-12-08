@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { confirmAction } from './common/ConfirmDialogHost';
 import {
     Dialog,
     IconButton,
@@ -94,7 +95,12 @@ const EmailItem: React.FC<EmailItemProps> = ({
     };
 
     const deleteEmail = async (emailId: string) => {
-        const isConfirmed = window.confirm('Are you sure you want to delete this email?');
+        const isConfirmed = await confirmAction({
+            title: 'Delete Email',
+            message: 'Are you sure you want to delete this email?',
+            confirmText: 'Delete',
+            danger: true,
+        });
         if (isConfirmed) {
             try {
                 setIsDeleting(true);

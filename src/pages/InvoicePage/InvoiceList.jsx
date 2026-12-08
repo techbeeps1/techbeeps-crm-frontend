@@ -24,9 +24,9 @@ import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/currencyUtil';
 import { formatDateOnly } from '../../utils/timezoneUtil';
 import { OfflineNoticeCard } from '../../components/OfflineNoticeCard';
-import { 
-  MdReceiptLong, 
-  MdAdd, 
+import {
+  MdReceiptLong,
+  MdAdd,
   MdWarningAmber,
 } from 'react-icons/md';
 
@@ -214,8 +214,8 @@ const InvoiceList = ({ customerId }) => {
       if (sortConfig.key === 'index') {
         valA = String(a?.index || '');
         valB = String(b?.index || '');
-        return sortConfig.direction === 'asc' 
-          ? valA.localeCompare(valB, undefined, { numeric: true }) 
+        return sortConfig.direction === 'asc'
+          ? valA.localeCompare(valB, undefined, { numeric: true })
           : valB.localeCompare(valA, undefined, { numeric: true });
       } else if (sortConfig.key === 'name') {
         valA = a?.customer?.firstName ? `${a.customer.firstName} ${a.customer.lastName || ''}` : '';
@@ -267,7 +267,7 @@ const InvoiceList = ({ customerId }) => {
     <div className="w-full max-w-7xl mx-auto py-2 px-1 sm:px-2 space-y-6">
       {/* Table Container */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        
+
         {/* Header Controls */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -275,7 +275,7 @@ const InvoiceList = ({ customerId }) => {
               <MdReceiptLong className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Invoices & Billing</h2>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Invoices & Billing</h1>
               <p className="text-xs text-slate-500">Manage billing statements, invoices, and payments</p>
             </div>
           </div>
@@ -286,6 +286,7 @@ const InvoiceList = ({ customerId }) => {
               <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style={{ fontSize: 18 }} />
               <input
                 type="text"
+                aria-label="Search invoices and clients"
                 placeholder="Search invoices, clients..."
                 value={searchTerm}
                 onChange={(e) => {
@@ -308,8 +309,76 @@ const InvoiceList = ({ customerId }) => {
           </div>
         </div>
 
-        {/* Table View matching exact design */}
-        <div className="overflow-x-auto">
+        {/* Mobile Card Layout (< 768px / 390px viewport) */}
+        <div className="md:hidden p-3 space-y-3">
+          {paginatedData.length > 0 ? (
+            paginatedData.map((item, index) => {
+              const initials = getInitials(
+                item?.customer?.firstName,
+                item?.customer?.lastName,
+                item?.index || 'INV'
+              );
+              const avatarBg = getAvatarBg(index);
+              const customerName = item.customer
+                ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim()
+                : `Invoice #${item?.index || ''}`;
+              const invoiceDate = item?.issueDateFormatted || formatDateOnly(item?.date || item?.createdAt);
+              const statusStyles = getStatusStyles(item?.Status || 'Sent');
+              const statusText = item?.Status || 'Sent';
+
+              return (
+                <div
+                  key={`mobile-inv-${item._id || index}`}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 space-y-2.5 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${avatarBg}`}>
+                        {initials}
+                      </div>
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/invoice-detail/${item._id}`)}
+                          className="text-left font-semibold text-sm text-slate-800 hover:text-primary truncate block max-w-full cursor-pointer"
+                        >
+                          {customerName}
+                        </button>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {item?.index ? `#${item.index}` : 'Draft'} · {invoiceDate}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`View invoice ${item?.index || ''}`}
+                      onClick={() => navigate(`/invoice-detail/${item._id}`)}
+                      className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-primary hover:text-white transition-all shrink-0 cursor-pointer"
+                    >
+                      <RemoveRedEyeIcon style={{ fontSize: 16 }} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
+                    <span className="font-bold text-slate-900">
+                      {formatCurrency(item?.total || 0)}
+                    </span>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusStyles.bg} ${statusStyles.text} ${statusStyles.border}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusStyles.dot}`} />
+                      {statusText}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-8 text-center text-slate-400 text-sm">
+              No invoices found.
+            </div>
+          )}
+        </div>
+
+        {/* Table View matching exact design (Desktop >= 768px) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50/50 select-none">
@@ -370,8 +439,8 @@ const InvoiceList = ({ customerId }) => {
                     item?.index || 'INV'
                   );
                   const avatarBg = getAvatarBg(index);
-                  const customerName = item.customer 
-                    ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim() 
+                  const customerName = item.customer
+                    ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim()
                     : `Invoice #${item?.index || ''}`;
                   const customerSub = item?.customer?.email || item?.customer?.contact || item?.customer?.mobile || '';
                   const invoiceDate = item?.issueDateFormatted || formatDateOnly(item?.date || item?.createdAt);
@@ -440,7 +509,7 @@ const InvoiceList = ({ customerId }) => {
 
                       {/* ACTION */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        <div role="presentation" className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <button
                             onClick={() => navigate(`/invoice-detail/${item._id}`)}
                             title="View Details"
@@ -468,8 +537,9 @@ const InvoiceList = ({ customerId }) => {
         {(totalInvoices > entriesPerPage || totalPages > 1 || sortedData.length > 0) && (
           <div className="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
             <div className="flex items-center gap-2">
-              <span>Show</span>
+              <label htmlFor="invoice-entries-per-page">Show</label>
               <select
+                id="invoice-entries-per-page"
                 value={entriesPerPage}
                 onChange={(e) => {
                   setEntriesPerPage(Number(e.target.value));
@@ -512,7 +582,7 @@ const InvoiceList = ({ customerId }) => {
       {/* Modern Delete Confirmation Dialog */}
       <Modal open={isDeleteModalOpen} onClose={closeDeleteModal}>
         <Box className="fixed inset-0 flex items-center justify-center p-4 z-50">
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={closeDeleteModal}></div>
+          <div role="presentation" className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={closeDeleteModal}></div>
 
           <div className="relative bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border border-slate-100 z-10">
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 border border-red-100">

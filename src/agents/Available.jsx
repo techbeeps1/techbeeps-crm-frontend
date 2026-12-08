@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { confirmAction } from '../components/common/ConfirmDialogHost';
 import {
   FiClock,
   FiCalendar,
@@ -329,7 +330,13 @@ const AvailabilityComponent = ({ selectedStaff }) => {
   };
 
   const handleDeleteSporadic = async (exceptionId) => {
-    if (!window.confirm('Are you sure you want to remove this sporadic override?')) return;
+    const confirmed = await confirmAction({
+      title: 'Remove Override',
+      message: 'Are you sure you want to remove this sporadic override?',
+      confirmText: 'Remove',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = localStorage.getItem('token');

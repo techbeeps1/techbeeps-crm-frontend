@@ -8,6 +8,19 @@ import { toast } from 'react-toastify';
 import { isValidPhoneNumber, normalizePhoneNumber, validatePersonName } from '../../utils/phoneUtil';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
 
+const EMPTY_LEAD_VALUES = {
+  typeOfCustomer: '',
+  firstName: '',
+  lastName: '',
+  email: '',
+  contact: '',
+  gender: '',
+  howDidYouFindUs: '',
+  postcode: '',
+  city: '',
+  language: '',
+};
+
 const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
   const {
     register,
@@ -17,12 +30,18 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
     reset,
     watch,
     setError,
-  } = useForm({});
+  } = useForm({ defaultValues: EMPTY_LEAD_VALUES });
 
   const [loading, setLoading] = useState(false);
   const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [forceDuplicate, setForceDuplicate] = useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setShowDirtyConfirm(false);
+    }
+  }, [open]);
 
   const checkIsDirty = () => {
     if (isDirty) return true;
@@ -45,7 +64,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
     setShowDirtyConfirm(false);
     setDuplicateWarning(null);
     setForceDuplicate(false);
-    reset();
+    reset(EMPTY_LEAD_VALUES);
     setOpen(false);
   };
 
@@ -72,12 +91,6 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
     if (lastCheck !== true) {
       setError('lastName', { type: 'manual', message: lastCheck });
       notifyError(lastCheck);
-      return;
-    }
-
-    if (!e?.gender || e?.gender?.trim() === '') {
-      setError('gender', { type: 'manual', message: 'Gender is required' });
-      notifyError('Gender is required');
       return;
     }
 
@@ -165,7 +178,9 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
-      onClick={handleClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
     >
       <div
         className="bg-white dark:bg-boxdark rounded-2xl shadow-2xl border border-slate-100 dark:border-strokedark max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200"
@@ -209,7 +224,21 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                     Existing Lead Found: #{duplicateWarning.leadIndex || ''} {duplicateWarning.name}
                   </div>
                   <p className="text-amber-700 dark:text-amber-300/90 text-xs">
-                    An active lead is already registered with {duplicateWarning.email ? `email (${duplicateWarning.email})` : `contact (${duplicateWarning.contact})`}. Status: <strong>{duplicateWarning.status}</strong>.
+                    An active lead is already registered with{' '}
+                    {(() => {
+                      const typedEmail = String(watch('email') || '').trim().toLowerCase();
+                      const existingEmail = String(duplicateWarning.email || '').trim().toLowerCase();
+                      const emailMatched = Boolean(typedEmail && existingEmail && typedEmail === existingEmail);
+                      if (emailMatched && duplicateWarning.contact) {
+                        return `email (${duplicateWarning.email})`;
+                      }
+                      if (!emailMatched && duplicateWarning.contact) {
+                        return `contact (${duplicateWarning.contact})`;
+                      }
+                      return duplicateWarning.email
+                        ? `email (${duplicateWarning.email})`
+                        : `contact (${duplicateWarning.contact})`;
+                    })()}. Status: <strong>{duplicateWarning.status}</strong>.
                   </p>
                   <div className="pt-2 flex items-center gap-2">
                     <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
@@ -343,7 +372,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Gender <span className="text-rose-500">*</span>
+                  Gender
                 </label>
                 <Controller
                   name="gender"
@@ -354,7 +383,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                       {...field}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer"
                     >
-                      <option value="" disabled>Select Gender</option>
+                      <option value="">Select Gender (Optional)</option>
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                       <option value="other">Other</option>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
 import { UserContext } from '../../UserContext';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import ApplyLeaveModal from './ApplyLeaveModal';
 import { Dialog, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -124,7 +125,13 @@ const MyLeavesPage = () => {
 
   // Cancel own pending request
   const handleCancelRequest = async (requestId) => {
-    if (!window.confirm('Are you sure you want to cancel this leave request?')) return;
+    const confirmed = await confirmAction({
+      title: 'Cancel Leave Request',
+      message: 'Are you sure you want to cancel this leave request?',
+      confirmText: 'Cancel Request',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       const token = localStorage.getItem('token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};

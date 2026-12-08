@@ -7,7 +7,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
 import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
-import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 
 const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData }) => {
   const {
@@ -27,28 +27,7 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
   const [lookupStatus, setLookupStatus] = useState(null);
 
   const handleAddressLookup = async () => {
-    const rawPostcode = watch('postcode') || '';
-    const houseNumber = watch('houseNumber') || '';
-    const addition = watch('addition') || '';
-    const country = watch('country') || 'Netherlands';
-    if (!rawPostcode || !houseNumber) return;
-
-    setLookupStatus(null);
-    try {
-      const res = await lookupDutchAddress({ postcode: rawPostcode, houseNumber, addition, country });
-      if (res.success && res.street && res.city) {
-        setValue('street', res.street, { shouldValidate: true, shouldDirty: true });
-        setValue('city', res.city, { shouldValidate: true, shouldDirty: true });
-        if (!watch('country')) {
-          setValue('country', 'Netherlands', { shouldValidate: true, shouldDirty: true });
-        }
-        setLookupStatus({ type: 'success', text: `Auto-filled: ${res.street}, ${res.city}` });
-      } else if (res.message && !res.message.includes('Foreign country')) {
-        setLookupStatus({ type: 'info', text: res.message });
-      }
-    } catch {
-      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
-    }
+    await runDutchAddressLookup({ watch, setValue, setStatus: setLookupStatus });
   };
 
   useEffect(() => {

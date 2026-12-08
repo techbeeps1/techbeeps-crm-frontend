@@ -8,8 +8,24 @@ import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
-import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
+
+const EMPTY_CUSTOMER_VALUES = {
+  typeOfCustomer: '',
+  companyName: '',
+  firstName: '',
+  lastName: '',
+  email: '',
+  mobile: '',
+  contact: '',
+  gender: '',
+  postcode: '',
+  city: '',
+  street: '',
+  houseNumber: '',
+  country: '',
+};
 
 const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
   const {
@@ -21,7 +37,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
     trigger,
     watch,
     setValue,
-  } = useForm({});
+  } = useForm({ defaultValues: EMPTY_CUSTOMER_VALUES });
 
   const allValues = watch();
   const [countries, setCountries] = useState([]);
@@ -29,6 +45,12 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setShowDirtyConfirm(false);
+    }
+  }, [open]);
 
   const checkIsDirty = () => {
     if (isDirty) return true;
@@ -50,7 +72,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
 
   const handleForceClose = () => {
     setShowDirtyConfirm(false);
-    reset();
+    reset(EMPTY_CUSTOMER_VALUES);
     setOpen(false);
     setStep(1);
   };
@@ -326,7 +348,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
 
                   <div>
                     <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${errors.gender ? 'text-rose-500' : 'text-slate-600 dark:text-slate-300'}`}>
-                      Gender <span className="text-rose-500">*</span>
+                      Gender
                     </label>
                     <Controller
                       name="gender"
@@ -341,7 +363,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
                               : 'border-slate-200 dark:border-slate-700'
                           } bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer`}
                         >
-                          <option value="" disabled>Select Gender</option>
+                          <option value="">Select Gender (Optional)</option>
                           <option value="male">Male</option>
                           <option value="female">Female</option>
                           <option value="other">Other</option>
@@ -612,36 +634,9 @@ const AddressForm = ({
 
   const handleLookup = async () => {
     if (!watch || !setValue) return;
-    const rawPostcode = watch(`${type}.postcode`) || '';
-    const houseNumber = watch(`${type}.houseNumber`) || '';
-    const addition = watch(`${type}.addition`) || '';
-    const country = watch(`${type}.country`) || 'Netherlands';
-
-    if (!rawPostcode || !houseNumber) {
-      return;
-    }
-
     setLookupLoading(true);
-    setLookupStatus(null);
     try {
-      const res = await lookupDutchAddress({
-        postcode: rawPostcode,
-        houseNumber,
-        addition,
-        country
-      });
-      if (res.success && res.street && res.city) {
-        setValue(`${type}.street`, res.street, { shouldValidate: true, shouldDirty: true });
-        setValue(`${type}.city`, res.city, { shouldValidate: true, shouldDirty: true });
-        if (!watch(`${type}.country`)) {
-          setValue(`${type}.country`, 'Netherlands', { shouldValidate: true, shouldDirty: true });
-        }
-        setLookupStatus({ type: 'success', text: `✓ Auto-filled: ${res.street}, ${res.city}` });
-      } else if (res.message && !res.message.includes('Foreign country')) {
-        setLookupStatus({ type: 'info', text: res.message });
-      }
-    } catch {
-      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
+      await runDutchAddressLookup({ watch, setValue, prefix: type, setStatus: setLookupStatus });
     } finally {
       setLookupLoading(false);
     }

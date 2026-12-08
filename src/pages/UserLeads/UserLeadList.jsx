@@ -332,7 +332,10 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Leads Card */}
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStatusFilter('ALL'); setCurrentPage(1); } }}
           className={`bg-white dark:bg-boxdark p-5 rounded-2xl border transition-all shadow-sm hover:shadow-md cursor-pointer ${
             statusFilter === 'ALL' ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200/80 dark:border-strokedark'
           }`}
@@ -360,7 +363,10 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
 
         {/* New Leads Card */}
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusFilter('NEW'); setCurrentPage(1); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStatusFilter('NEW'); setCurrentPage(1); } }}
           className={`bg-white dark:bg-boxdark p-5 rounded-2xl border transition-all shadow-sm hover:shadow-md cursor-pointer ${
             statusFilter === 'NEW' ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200/80 dark:border-strokedark'
           }`}
@@ -385,7 +391,10 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
 
         {/* Converted Card */}
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusFilter('CONVERTED'); setCurrentPage(1); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStatusFilter('CONVERTED'); setCurrentPage(1); } }}
           className={`bg-white dark:bg-boxdark p-5 rounded-2xl border transition-all shadow-sm hover:shadow-md cursor-pointer ${
             statusFilter === 'CONVERTED' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200/80 dark:border-strokedark'
           }`}
@@ -410,7 +419,10 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
 
         {/* Pending Card */}
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusFilter('PIPELINE'); setCurrentPage(1); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStatusFilter('PIPELINE'); setCurrentPage(1); } }}
           className={`bg-white dark:bg-boxdark p-5 rounded-2xl border transition-all shadow-sm hover:shadow-md cursor-pointer ${
             statusFilter === 'PIPELINE' || statusFilter === 'ACTIVE' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-slate-200/80 dark:border-strokedark'
           }`}
@@ -439,9 +451,9 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
         {/* Top Action Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-strokedark">
           <div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-white capitalize">
+            <h1 className="text-xl font-bold text-slate-800 dark:text-white capitalize">
               {type === 'leads' ? 'Leads Directory' : 'Customers Directory'}
-            </h2>
+            </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Manage, filter, and track all your dynamic CRM {type} in real-time.
             </p>
@@ -460,8 +472,9 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Entries per page dropdown */}
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Show</span>
+            <label htmlFor="lead-entries-per-page">Show</label>
             <select
+              id="lead-entries-per-page"
               value={effectiveEntriesPerPage}
               onChange={(e) => {
                 const nextLimit = Number(e.target.value);
@@ -514,6 +527,7 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
             <SearchIcon style={{ fontSize: 18 }} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
+              aria-label={`Search ${type}`}
               placeholder={`Search ${type}...`}
               value={searchTerm}
               onChange={(e) => {
@@ -529,8 +543,66 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
           </div>
         </div>
 
-        {/* Data Table Container */}
-        <div className="w-full overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
+        {/* Mobile Card Layout (< 768px / 390px viewport) */}
+        <div className="md:hidden space-y-3">
+          {paginatedData.length > 0 ? (
+            paginatedData.map((item, index) => (
+              <div
+                key={`mobile-lead-${item._id || index}`}
+                className="rounded-xl border border-slate-200/80 dark:border-strokedark bg-slate-50/50 dark:bg-slate-800/40 p-3.5 space-y-2.5 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getAvatarBg(index)}`}>
+                      {getInitials(item?.firstName, item?.lastName)}
+                    </div>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => (type === 'leads' ? navigate(`/leads/${item._id}`) : navigate(`/customers/${item._id}`))}
+                        className="text-left font-semibold text-sm text-slate-800 dark:text-slate-100 hover:text-primary truncate block max-w-full cursor-pointer"
+                      >
+                        {`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || 'Unnamed Lead'}
+                      </button>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        #{item?.leadIndex || item?.customerIndex || index + 1}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`View ${type === 'leads' ? 'lead' : 'customer'} ${`${item?.firstName || ''} ${item?.lastName || ''}`.trim()}`}
+                    onClick={() => (type === 'leads' ? navigate(`/leads/${item._id}`) : navigate(`/customers/${item._id}`))}
+                    className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-primary hover:text-white transition-all shrink-0 cursor-pointer"
+                  >
+                    <RemoveRedEyeIcon style={{ fontSize: 16 }} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <div className="flex items-center gap-2 truncate">
+                    <EmailIcon style={{ fontSize: 14 }} className="text-slate-400 shrink-0" />
+                    <span className="truncate">{item?.email || 'No email'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 truncate">
+                      <PhoneIcon style={{ fontSize: 14 }} className="text-slate-400 shrink-0" />
+                      <span className="truncate">{item?.contact || 'No contact'}</span>
+                    </span>
+                    <span className="shrink-0">{getStatusBadge(item?.status)}</span>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="py-8 text-center text-slate-400 dark:text-slate-500 text-sm border border-slate-100 dark:border-slate-800 rounded-xl">
+              No {type} found matching your search.
+            </div>
+          )}
+        </div>
+
+        {/* Data Table Container (Desktop >= 768px) */}
+        <div className="hidden md:block w-full overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-200 dark:border-strokedark select-none">
@@ -713,7 +785,7 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
 
                     {/* Actions */}
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      <div role="presentation" className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => {
                             type === 'leads'
@@ -749,6 +821,8 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
+              aria-label="Previous page"
               disabled={effectivePage === 1}
               onClick={() => {
                 const next = Math.max(effectivePage - 1, 1);
@@ -774,6 +848,8 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
             ))}
 
             <button
+              type="button"
+              aria-label="Next page"
               disabled={effectivePage === totalPages || totalPages === 0}
               onClick={() => {
                 const next = Math.min(effectivePage + 1, totalPages);
@@ -791,12 +867,14 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
       {isRemoveModalOpen && selectedCustomer && (
         <div
           id="modalBackdrop"
+          role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-all"
           onClick={handleClickOutside}
         >
           <div
+            role="dialog"
+            aria-modal="true"
             className="bg-white dark:bg-boxdark rounded-2xl shadow-2xl border border-slate-100 dark:border-strokedark p-6 max-w-md w-full"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-center w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 mx-auto mb-4">
               <DeleteIcon style={{ fontSize: 30 }} />
@@ -811,7 +889,7 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
               <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {selectedCustomer.firstName} {selectedCustomer.lastName}
               </span>
-              ? All associated information will be retained as anonymous data.
+              ? This {type === 'leads' ? 'lead' : 'customer'} will be moved to Trash (or archived as Inactive if linked to jobs/invoices).
             </p>
 
             <div className="flex items-center gap-3">

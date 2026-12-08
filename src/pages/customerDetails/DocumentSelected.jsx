@@ -3,6 +3,7 @@ import axios from 'axios';
 import { apiPath } from '../../../apiPath';
 import Loader from '../../common/Loader';
 import { toast } from 'react-toastify';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 
 const getFileIcon = (fileName = '') => {
   const ext = fileName.split('.').pop().toLowerCase();
@@ -90,7 +91,13 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
   };
 
   const deleteDocument = async (documentId) => {
-    if (!window.confirm('Are you sure you want to delete this document?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Document',
+      message: 'Are you sure you want to delete this document?',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     setDeletingId(documentId);
     try {
       const response = await axios.delete(`${apiPath}/api/documents/${documentId}`);

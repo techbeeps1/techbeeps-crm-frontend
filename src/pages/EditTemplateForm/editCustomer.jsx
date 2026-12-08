@@ -6,7 +6,7 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
-import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 
 const EditCustomer = ({
   customerData,
@@ -316,7 +316,7 @@ const EditCustomer = ({
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                      Gender <span className="text-rose-500">*</span>
+                      Gender
                     </label>
                     <Controller
                       name="gender"
@@ -327,7 +327,7 @@ const EditCustomer = ({
                           {...field}
                           className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer"
                         >
-                          <option value="" disabled>Select Gender</option>
+                          <option value="">Select Gender (Optional)</option>
                           <option value="male">Male</option>
                           <option value="female">Female</option>
                           <option value="other">Other</option>
@@ -528,36 +528,9 @@ const AddressForm = ({ register, errors, control, countries, property, setValue,
 
   const handleLookup = async () => {
     if (!watch || !setValue) return;
-    const rawPostcode = watch('postcode') || '';
-    const houseNumber = watch('houseNumber') || '';
-    const addition = watch('addition') || '';
-    const country = watch('country') || 'Netherlands';
-
-    if (!rawPostcode || !houseNumber) {
-      return;
-    }
-
     setLookupLoading(true);
-    setLookupStatus(null);
     try {
-      const res = await lookupDutchAddress({
-        postcode: rawPostcode,
-        houseNumber,
-        addition,
-        country
-      });
-      if (res.success && res.street && res.city) {
-        setValue('street', res.street, { shouldValidate: true, shouldDirty: true });
-        setValue('city', res.city, { shouldValidate: true, shouldDirty: true });
-        if (!watch('country')) {
-          setValue('country', 'Netherlands', { shouldValidate: true, shouldDirty: true });
-        }
-        setLookupStatus({ type: 'success', text: `✓ Auto-filled: ${res.street}, ${res.city}` });
-      } else if (res.message && !res.message.includes('Foreign country')) {
-        setLookupStatus({ type: 'info', text: res.message });
-      }
-    } catch {
-      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
+      await runDutchAddressLookup({ watch, setValue, setStatus: setLookupStatus });
     } finally {
       setLookupLoading(false);
     }

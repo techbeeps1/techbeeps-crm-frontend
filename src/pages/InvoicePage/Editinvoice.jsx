@@ -3,6 +3,7 @@ import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import { Autocomplete, TextField } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
@@ -402,8 +403,16 @@ const EditInvoice = () => {
             const hasManualLines = Array.isArray(watchedItems) && watchedItems.some(
                 (i) => (i?.description || '').trim() !== '' || Number(i?.price) > 0
             );
-            if (!hasManualLines || window.confirm('Applying this package will replace your current manual line items. Continue?')) {
+            if (!hasManualLines) {
                 replace(formattedItems);
+            } else {
+                confirmAction({
+                    title: 'Replace Manual Lines?',
+                    message: 'Applying this package will replace your current manual line items. Continue?',
+                    confirmText: 'Apply Package',
+                }).then((ok) => {
+                    if (ok) replace(formattedItems);
+                });
             }
         }
 

@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { UserContext } from '../../UserContext';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import EditCustomer from '../EditTemplateForm/editCustomer.jsx';
 import { apiPath } from '../../../apiPath.tsx';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +37,39 @@ const CustomerData = ({ customerData, handleCustomer }) => {
   const getAuthHeaders = () => {
     const token = localStorage.getItem('token');
     return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  const { isAdmin, role, userData } = useContext(UserContext) || {};
+  const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
+  const [anonymising, setAnonymising] = useState(false);
+
+  const handleAnonymiseCustomer = async () => {
+    const confirmed = await confirmAction({
+      title: 'GDPR Anonymise Customer',
+      message: `Permanently scrub personal data (name, email, phone, street, postcode) for ${customerData?.firstName || ''} ${customerData?.lastName || ''}? Linked financial and job records will remain intact for statutory accounting. This cannot be undone.`,
+      confirmText: 'Anonymise PII',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setAnonymising(true);
+    try {
+      const response = await axios.post(
+        `${apiPath}/customer/anonymise/${customerData._id}`,
+        {},
+        { headers: getAuthHeaders(), withCredentials: true }
+      );
+      if (response.data?.status) {
+        toast.success(response.data.msg || 'Customer personal data anonymised (GDPR).');
+        handleCustomer();
+      } else {
+        toast.error(response.data?.msg || 'Failed to anonymise customer.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.msg || 'Failed to anonymise customer.');
+    } finally {
+      setAnonymising(false);
+    }
   };
 
   const deleteCustomer = async () => {
@@ -145,10 +180,22 @@ const CustomerData = ({ customerData, handleCustomer }) => {
                   </span>
                 )}
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                Active Customer
-              </span>
+              {customerData?.gdprAnonymised ? (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60">
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  GDPR Anonymised
+                </span>
+              ) : customerData?.status === 'Inactive' ? (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                  Inactive
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Active Customer
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
               Customer ID #{customerData?.customerIndex || customerData?._id}
@@ -174,6 +221,19 @@ const CustomerData = ({ customerData, handleCustomer }) => {
             formType="customer"
             handleCustomer={handleCustomer}
           />
+
+          {/* GDPR Anonymise Button (Admin only) */}
+          {isUserAdmin && !customerData?.gdprAnonymised && (
+            <button
+              type="button"
+              disabled={anonymising}
+              onClick={handleAnonymiseCustomer}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+            >
+              <VerifiedUserIcon style={{ fontSize: 18 }} />
+              <span>{anonymising ? 'Anonymising...' : 'GDPR Anonymise'}</span>
+            </button>
+          )}
 
           {/* Remove Customer Button */}
           <button
@@ -415,7 +475,7 @@ const CustomerData = ({ customerData, handleCustomer }) => {
               <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {customerData?.firstName} {customerData?.lastName}
               </span>
-              ? All associated information will be retained as anonymous data.
+              ? If this customer has linked jobs, quotes, or invoices, it will be archived as Inactive to preserve financial records. Otherwise, it will be moved to Trash (recoverable by Admin).
             </p>
 
             <div className="flex items-center gap-3">

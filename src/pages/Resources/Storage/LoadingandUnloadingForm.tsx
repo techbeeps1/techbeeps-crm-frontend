@@ -8,6 +8,8 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { apiPath } from '../../../../apiPath';
 import axios from 'axios';
+import { toast } from 'react-toastify';
+import { confirmAction } from '../../../components/common/ConfirmDialogHost';
 import Loader from '../../../common/Loader/index';
 import ReactDatePicker from '../../../common/ReactDatepicker';
 import { 
@@ -91,7 +93,7 @@ const LoadingandUnloadingForm: React.FC<any> = ({ handler, storageData }) => {
 
     useEffect(() => {
         if (storageData && storageData.cubicMeter < totalVolume) {
-            alert(`Storage has only ${storageData.cubicMeter} m³ Space`);
+            toast.warning(`Storage has only ${storageData.cubicMeter} m³ Space`);
         }
         setValue('totalVolume', totalVolume);
     }, [totalVolume]);
@@ -109,13 +111,18 @@ const LoadingandUnloadingForm: React.FC<any> = ({ handler, storageData }) => {
             }
         } catch (error: any) {
             if (error.response?.status === 409 && error.response?.data?.requiresConfirmation && !formData.confirmOverload) {
-                if (window.confirm(error.response.data.message || 'Storage unit capacity exceeded (>100%). Proceed anyway?')) {
+                const confirmed = await confirmAction({
+                    title: 'Capacity Exceeded',
+                    message: error.response.data.message || 'Storage unit capacity exceeded (>100%). Proceed anyway?',
+                    confirmText: 'Proceed Anyway',
+                });
+                if (confirmed) {
                     return storageHandlers({ ...formData, confirmOverload: true });
                 }
                 return;
             }
             const errorMessage = error.response?.data?.message || error.response?.data?.error || "Something went wrong. Please try again.";
-            alert(errorMessage);
+            toast.error(errorMessage);
         } finally {
             setLoading(false);
         }

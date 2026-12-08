@@ -70,12 +70,6 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
       return;
     }
 
-    if (!e?.gender || e?.gender?.trim() === '') {
-      setError('gender', { type: 'manual', message: 'Gender is required' });
-      notifyError('Gender is required');
-      return;
-    }
-
     if (!e?.email || e?.email?.trim() === '') {
       setError('email', { type: 'manual', message: 'Email is required' });
       notifyError('Email is required');
@@ -341,7 +335,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Gender <span className="text-rose-500">*</span>
+                  Gender
                 </label>
                 <Controller
                   name="gender"
@@ -352,7 +346,7 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
                       {...field}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer"
                     >
-                      <option value="" disabled>Select Gender</option>
+                      <option value="">Select Gender (Optional)</option>
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                       <option value="other">Other</option>

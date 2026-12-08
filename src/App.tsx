@@ -9,6 +9,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import 'simple-datatables/src/css/style.css';
 import { UserContext } from './UserContext';
 import { NetworkStatusProvider } from './context/NetworkStatusContext';
+import ConfirmDialogHost from './components/common/ConfirmDialogHost';
 import axios from 'axios';
 import { apiPath } from '../apiPath';
 
@@ -108,6 +109,7 @@ function App() {
             containerClassName="overflow-auto"
           />
           <ToastContainer />
+          <ConfirmDialogHost />
           <ErrorBoundary resetKey={location.pathname + location.search}>
           <Suspense fallback={<div className="h-screen"><Loader /></div>}>
           <Routes>

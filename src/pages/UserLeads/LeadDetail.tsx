@@ -613,7 +613,7 @@ const LeadDetail = () => {
               <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {customerData?.firstName} {customerData?.lastName}
               </span>
-              ? All associated information will be retained as anonymous data.
+              ? This lead will be moved to Trash and can be restored later by an Admin.
             </p>
 
             <div className="flex items-center gap-3">

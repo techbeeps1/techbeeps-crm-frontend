@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import {
   FiUser,
   FiMail,
@@ -354,7 +355,13 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
   };
 
   const handleDeleteStaffDeclaration = async (id) => {
-    if (!window.confirm('Delete this declaration?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Declaration',
+      message: 'Delete this declaration?',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       const token = localStorage.getItem('token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};

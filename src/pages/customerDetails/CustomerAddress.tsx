@@ -8,7 +8,7 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { lookupDutchAddress } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 
 const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
   const [open, setOpen] = useState(false);
@@ -29,28 +29,7 @@ const CustomerAddress = ({ handleCustomer, address, customerId }: any) => {
   });
 
   const handleAddressLookup = async () => {
-    const rawPostcode = watch('postcode') || '';
-    const houseNumber = watch('houseNumber') || '';
-    const addition = watch('addition') || '';
-    const country = watch('country') || 'Netherlands';
-    if (!rawPostcode || !houseNumber) return;
-
-    setLookupStatus(null);
-    try {
-      const res = await lookupDutchAddress({ postcode: rawPostcode, houseNumber, addition, country });
-      if (res.success && res.street && res.city) {
-        setValue('street', res.street, { shouldValidate: true, shouldDirty: true });
-        setValue('city', res.city, { shouldValidate: true, shouldDirty: true });
-        if (!watch('country')) {
-          setValue('country', 'Netherlands', { shouldValidate: true, shouldDirty: true });
-        }
-        setLookupStatus({ type: 'success', text: `Auto-filled: ${res.street}, ${res.city}` });
-      } else if (res.message && !res.message.includes('Foreign country')) {
-        setLookupStatus({ type: 'info', text: res.message });
-      }
-    } catch {
-      setLookupStatus({ type: 'info', text: 'Lookup unavailable; manual entry enabled.' });
-    }
+    await runDutchAddressLookup({ watch, setValue, setStatus: setLookupStatus });
   };
 
   const [countries, setCountries] = useState<string[]>([]);

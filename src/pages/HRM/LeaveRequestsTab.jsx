@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
 import { UserContext } from '../../UserContext';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import ApplyLeaveModal from './ApplyLeaveModal';
 import {
   Dialog,
@@ -202,7 +203,13 @@ const LeaveRequestsTab = () => {
 
   // Cancel own request
   const handleCancelRequest = async (requestId) => {
-    if (!window.confirm('Are you sure you want to cancel this leave application?')) {
+    const confirmed = await confirmAction({
+      title: 'Cancel Leave Application',
+      message: 'Are you sure you want to cancel this leave application?',
+      confirmText: 'Cancel Leave',
+      danger: true,
+    });
+    if (!confirmed) {
       return;
     }
 

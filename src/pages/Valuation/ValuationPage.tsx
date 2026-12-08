@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 
 import { Button } from '@mui/material';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import {
@@ -811,9 +812,15 @@ const ValuationPage: React.FC = () => {
               style={{ height: '100vh' }}
             >
               <div className="absolute flex justify-between items-center top-0 left-0 right-0 bg-white shadow z-4 p-4">
-                <div
-                  onClick={() => {
-                    if (confirm('are you sure you want to go back') == true) {
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: 'Leave Valuation',
+                      message: 'Are you sure you want to go back? Unsaved progress may be lost.',
+                      confirmText: 'Go Back',
+                    });
+                    if (ok) {
                       navigate('/');
                     }
                   }}
@@ -828,7 +835,7 @@ const ValuationPage: React.FC = () => {
                     }}
                   />{' '}
                   Home
-                </div>
+                </button>
 
                 <div className="">
                   <h5 className="font-semibold text-center">

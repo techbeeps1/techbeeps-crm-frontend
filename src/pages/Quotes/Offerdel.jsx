@@ -1,5 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { UserContext } from '../../UserContext';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import KeyboardBackspaceIcon from '@mui/icons-material/KeyboardBackspace';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import SendIcon from '@mui/icons-material/Send';
@@ -152,7 +153,12 @@ const Offer = ({ data, notes, fetchInvoice }) => {
 
   const handleCreateRevision = async () => {
     if (!Id) return;
-    if (!window.confirm(`Create a new revision of Quotation #${data?.index || ''}? This will freeze the current version and generate version ${(data?.version || 1) + 1}.`)) {
+    const confirmed = await confirmAction({
+      title: 'Create Quote Revision',
+      message: `Create a new revision of Quotation #${data?.index || ''}? This will freeze the current version and generate version ${(data?.version || 1) + 1}.`,
+      confirmText: 'Create Revision',
+    });
+    if (!confirmed) {
       return;
     }
     setRevising(true);

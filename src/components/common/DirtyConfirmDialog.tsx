@@ -24,9 +24,13 @@ export const DirtyConfirmDialog: React.FC<DirtyConfirmDialogProps> = ({
   onDiscardChanges,
 }) => {
   return (
-    <Dialog
-      open={open}
-      onClose={onContinueEditing}
+    <div role="presentation" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+      <Dialog
+        open={open}
+        onClose={(e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          onContinueEditing();
+        }}
       maxWidth="xs"
       fullWidth
       PaperProps={{
@@ -79,6 +83,7 @@ export const DirtyConfirmDialog: React.FC<DirtyConfirmDialogProps> = ({
         </div>
       </DialogContent>
     </Dialog>
+    </div>
   );
 };
 

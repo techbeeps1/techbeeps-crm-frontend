@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useForm, SubmitHandler, Controller } from "react-hook-form";
 import axios from "axios";
+import { toast } from "react-toastify";
 import CloseIcon from '@mui/icons-material/Close';
 import { Dialog, DialogContent, DialogActions, IconButton } from "@mui/material";
 import { apiPath } from "../../../../apiPath";
@@ -84,7 +85,7 @@ const Supplier: React.FC<any> = ({ material, materilHandlers }) => {
             setEditForm(null);
         } catch (error) {
             console.error("Error creating supplier:", error);
-            alert("Failed to create supplier.");
+            toast.error("Failed to create supplier.");
         }
     };
 

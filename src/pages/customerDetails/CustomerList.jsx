@@ -298,9 +298,9 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
         {/* Top Action Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-strokedark">
           <div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-white capitalize">
+            <h1 className="text-xl font-bold text-slate-800 dark:text-white capitalize">
               Customers Directory
-            </h2>
+            </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Manage, filter, and view all your dynamic CRM customer records in real-time.
             </p>
@@ -319,8 +319,9 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Entries per page dropdown */}
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Show</span>
+            <label htmlFor="customer-entries-per-page">Show</label>
             <select
+              id="customer-entries-per-page"
               value={effectiveEntriesPerPage}
               onChange={(e) => {
                 const nextLimit = Number(e.target.value);
@@ -345,6 +346,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
             <SearchIcon style={{ fontSize: 18 }} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
+              aria-label="Search customers"
               placeholder="Search customers..."
               value={searchTerm}
               onChange={(e) => {
@@ -360,8 +362,72 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
           </div>
         </div>
 
-        {/* Data Table Container */}
-        <div className="w-full overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
+        {/* Mobile Card Layout (< 768px / 390px viewport) */}
+        <div className="md:hidden space-y-3">
+          {paginatedData.length > 0 ? (
+            paginatedData.map((item, index) => (
+              <div
+                key={`mobile-cust-${item._id || index}`}
+                className="rounded-xl border border-slate-200/80 dark:border-strokedark bg-slate-50/50 dark:bg-slate-800/40 p-3.5 space-y-2.5 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getAvatarBg(index)}`}>
+                      {getInitials(item?.firstName, item?.lastName)}
+                    </div>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/customers/${item._id}`)}
+                        className="text-left font-semibold text-sm text-slate-800 dark:text-slate-100 hover:text-primary truncate block max-w-full cursor-pointer"
+                      >
+                        {`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || item?.fullName || item?.companyName || 'Unnamed'}
+                      </button>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        #{item?.customerIndex || item?.leadIndex || index + 1}
+                        {item?.companyName ? ` · ${item.companyName}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`View customer ${`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || item?.companyName || ''}`}
+                    onClick={() => navigate(`/customers/${item._id}`)}
+                    className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-primary hover:text-white transition-all shrink-0 cursor-pointer"
+                  >
+                    <RemoveRedEyeIcon style={{ fontSize: 16 }} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <div className="flex items-center gap-2 truncate">
+                    <EmailIcon style={{ fontSize: 14 }} className="text-slate-400 shrink-0" />
+                    <span className="truncate">{item?.email || 'No email'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 truncate">
+                      <PhoneIcon style={{ fontSize: 14 }} className="text-slate-400 shrink-0" />
+                      <span className="truncate">{item?.contact || item?.mobile || 'No contact'}</span>
+                    </span>
+                    {item?.address?.[0]?.country && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
+                        <PublicIcon style={{ fontSize: 12 }} className="text-slate-400" />
+                        {item.address[0].country}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="py-8 text-center text-slate-400 dark:text-slate-500 text-sm border border-slate-100 dark:border-slate-800 rounded-xl">
+              No customers found matching your search.
+            </div>
+          )}
+        </div>
+
+        {/* Data Table Container (Desktop >= 768px) */}
+        <div className="hidden md:block w-full overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-200 dark:border-strokedark select-none">
@@ -486,7 +552,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
 
                     {/* Actions */}
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      <div role="presentation" className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => navigate(`/customers/${item._id}`)}
                           title="View Details"
@@ -518,6 +584,8 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
 
           <div className="flex items-center gap-1.5 self-center sm:self-auto">
             <button
+              type="button"
+              aria-label="Previous page"
               onClick={() => {
                 const next = Math.max(effectivePage - 1, 1);
                 serverPagination ? serverPagination.onPageChange(next) : setCurrentPage(next);
@@ -543,6 +611,8 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
             ))}
 
             <button
+              type="button"
+              aria-label="Next page"
               onClick={() => {
                 const next = Math.min(effectivePage + 1, totalPages);
                 serverPagination ? serverPagination.onPageChange(next) : setCurrentPage(next);
@@ -560,12 +630,14 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
       {isRemoveModalOpen && selectedCustomer && (
         <div
           id="modalBackdrop"
+          role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-all"
           onClick={handleClickOutside}
         >
           <div
+            role="dialog"
+            aria-modal="true"
             className="bg-white dark:bg-boxdark rounded-2xl shadow-2xl border border-slate-100 dark:border-strokedark p-6 max-w-md w-full animate-in fade-in zoom-in duration-200"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-center w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 mx-auto mb-4">
               <DeleteIcon style={{ fontSize: 30 }} />
@@ -580,7 +652,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
               <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {selectedCustomer.firstName} {selectedCustomer.lastName}
               </span>
-              ? All associated information will be retained as anonymous data.
+              ? If this customer has linked jobs, quotes, or invoices, it will be archived as Inactive to preserve financial records. Otherwise, it will be moved to Trash (recoverable by Admin).
             </p>
 
             <div className="flex items-center gap-3">

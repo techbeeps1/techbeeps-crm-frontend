@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useMemo } from 'react';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
 import { UserContext } from '../../UserContext';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import ApplyDeclarationModal from './ApplyDeclarationModal';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 import {
@@ -332,7 +333,13 @@ const DeclarationsTab = () => {
 
   // Delete Declaration
   const handleDeleteDeclaration = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this declaration?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Declaration',
+      message: 'Are you sure you want to delete this declaration?',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = localStorage.getItem('token');

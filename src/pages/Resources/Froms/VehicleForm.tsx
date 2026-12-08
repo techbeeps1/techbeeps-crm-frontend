@@ -24,7 +24,7 @@ import DirtyConfirmDialog from '../../../components/common/DirtyConfirmDialog';
 
 const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
     const { symbol: currencySymbol } = useCurrency();
-    const { control, handleSubmit, reset, setValue, formState: { errors, isDirty }, watch } = useForm<any>();
+    const { control, handleSubmit, reset, setValue, setError, formState: { errors, isDirty }, watch } = useForm<any>();
     const [open, setOpen] = useState(false);
     const [activeStep, setActiveStep] = useState(0);
     const [loading, setLoading] = useState(false);
@@ -127,6 +127,10 @@ const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
             }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || "Something went wrong. Please try again.";
+            if (error.response?.status === 409 || error.response?.data?.field === 'licensePlate') {
+                setError('licensePlate', { type: 'manual', message: errorMessage });
+                setActiveStep(0);
+            }
             notifyError(errorMessage);
         } finally {
             setLoading(false);

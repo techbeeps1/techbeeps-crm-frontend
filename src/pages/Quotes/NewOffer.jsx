@@ -238,13 +238,10 @@ const NewOffer = ({ display, job, onclose }) => {
       });
       if (response.data?.emailDispatch?.success) {
         toast.success(`Quotation #${response.data?.index || ''} created & email notification sent to client!`);
-        alert(`Quotation #${response.data?.index || ''} created and email notification sent successfully to client!`);
       } else if (response.data?.emailDispatch && !response.data?.emailDispatch?.success) {
         toast.warning(`Quotation created, but email notification could not be sent: ${response.data.emailDispatch.message || 'Check client email'}`);
-        alert(`Quotation created, but email notification could not be sent: ${response.data.emailDispatch.message || 'Check client email'}`);
       } else {
         toast.success('Offer quotation created successfully');
-        alert('Offer quotation created successfully');
       }
       if (display === 'none') {
         onclose && onclose();
@@ -265,7 +262,7 @@ const NewOffer = ({ display, job, onclose }) => {
         error.response?.data?.msg ||
         error.message ||
         'Failed to create quotation';
-      alert(serverMsg);
+      toast.error(serverMsg);
     } finally {
       setIsSubmitting(false);
     }

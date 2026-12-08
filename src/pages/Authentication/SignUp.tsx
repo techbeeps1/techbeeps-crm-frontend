@@ -122,10 +122,10 @@ const SignUp: React.FC<SignUpProps> = ({ signup, setsignup }) => {
       if (response.status === 200) {
         setUserdata(data)
         setShowOtpPopup(true);
-        alert('otp sent successfully');
+        toast.success('OTP sent successfully');
       }
     } catch (error: any) {
-      alert('Failed to send OTP.');
+      toast.error('Failed to send OTP.');
     }
   };
 

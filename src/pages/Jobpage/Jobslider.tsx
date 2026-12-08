@@ -306,8 +306,12 @@ const Jobslider: React.FC<JobsliderProps> = ({
     return activeRelocationServices;
   }, [job?.services, job?.relocation, allServices]);
 
-  const { role, userData, isAdmin } = useContext(UserContext) || {};
+  const { role, userData, isAdmin, hasAccess }: any = useContext(UserContext) || {};
   const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
+  const canViewCommercialPrices =
+    isUserAdmin ||
+    role === 'Manager' ||
+    (typeof hasAccess === 'function' && hasAccess('Finance'));
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -580,18 +584,20 @@ const Jobslider: React.FC<JobsliderProps> = ({
     const parsed = parseFloat(value);
     return !isNaN(parsed) ? parsed.toFixed(2) : "0.00";
   };
-  const tabsConfig = [
-    { label: 'Description', icon: <InfoOutlinedIcon fontSize="small" /> },
-    { label: 'Offers', icon: <LocalOfferOutlinedIcon fontSize="small" /> },
-    { label: 'Financial', icon: <AccountBalanceWalletOutlinedIcon fontSize="small" /> },
-    { label: 'Appointments', icon: <EventOutlinedIcon fontSize="small" /> },
-    { label: 'Execution', icon: <LocalShippingIcon fontSize="small" /> },
-    { label: 'Documents', icon: <FolderOutlinedIcon fontSize="small" /> },
-    { label: 'Communication', icon: <ForumOutlinedIcon fontSize="small" /> },
-    { label: 'Email', icon: <EmailOutlinedIcon fontSize="small" /> },
-    { label: 'Task', icon: <TaskAltOutlinedIcon fontSize="small" /> },
-    { label: 'Activity', icon: <HistoryOutlinedIcon fontSize="small" /> },
+  const allTabsConfig = [
+    { id: 'description', label: 'Description', icon: <InfoOutlinedIcon fontSize="small" /> },
+    { id: 'offers', label: 'Offers', icon: <LocalOfferOutlinedIcon fontSize="small" />, commercialOnly: true },
+    { id: 'financial', label: 'Financial', icon: <AccountBalanceWalletOutlinedIcon fontSize="small" />, commercialOnly: true },
+    { id: 'appointments', label: 'Appointments', icon: <EventOutlinedIcon fontSize="small" /> },
+    { id: 'execution', label: 'Execution', icon: <LocalShippingIcon fontSize="small" /> },
+    { id: 'documents', label: 'Documents', icon: <FolderOutlinedIcon fontSize="small" /> },
+    { id: 'communication', label: 'Communication', icon: <ForumOutlinedIcon fontSize="small" /> },
+    { id: 'email', label: 'Email', icon: <EmailOutlinedIcon fontSize="small" /> },
+    { id: 'task', label: 'Task', icon: <TaskAltOutlinedIcon fontSize="small" /> },
+    { id: 'activity', label: 'Activity', icon: <HistoryOutlinedIcon fontSize="small" /> },
   ];
+  const tabsConfig = allTabsConfig.filter((t) => !t.commercialOnly || canViewCommercialPrices);
+  const activeTabId = tabsConfig[tabIndex]?.id || 'description';
 
   return (
     <div className="shadow-xl top-0 right-0 h-full left-0 bg-slate-50/70 dark:bg-boxdark-2 p-4 md:p-6 overflow-y-auto transition-all font-sans text-slate-800 dark:text-white space-y-5">
@@ -714,9 +720,11 @@ const Jobslider: React.FC<JobsliderProps> = ({
       </div>
 
       {/* Tab Panels */}
-      {tabIndex === 0 && (
+      {activeTabId === 'description' && (
         <div className="space-y-6">
-          <PricingV3BasisCard calculationBasis={(job as any)?.calculationBasis} />
+          {canViewCommercialPrices && (
+            <PricingV3BasisCard calculationBasis={(job as any)?.calculationBasis} />
+          )}
           {/* Action Buttons Bar */}
           <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-boxdark p-4 rounded-2xl border border-slate-200/80 dark:border-strokedark shadow-xs">
             <button
@@ -730,18 +738,22 @@ const Jobslider: React.FC<JobsliderProps> = ({
               allAppointments={getAppointments}
               jobId={job && job._id}
             />
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="px-4 py-2.5 rounded-xl border border-primary text-primary hover:bg-primary/10 font-bold text-xs transition-all cursor-pointer"
-            >
-              Send Quote
-            </button>
-            <SendQuotation
-              open={open}
-              onClose={() => setOpen(false)}
-              job={job}
-            />
+            {canViewCommercialPrices && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  className="px-4 py-2.5 rounded-xl border border-primary text-primary hover:bg-primary/10 font-bold text-xs transition-all cursor-pointer"
+                >
+                  Send Quote
+                </button>
+                <SendQuotation
+                  open={open}
+                  onClose={() => setOpen(false)}
+                  job={job}
+                />
+              </>
+            )}
 
             {/* Red Mark Area: Custom Styled Dropdown with Save button */}
             <div className="ml-auto flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700">
@@ -949,50 +961,52 @@ const Jobslider: React.FC<JobsliderProps> = ({
                   </div>
                 </div>
 
-                {/* Rates Card */}
-                <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800 space-y-3">
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                    Rates Structure
-                  </h4>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Cubic Meter</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.relocation?.pricePerMeterCubic ?? relocation.rates?.cubicMeter ?? 0)}
-                      </span>
-                    </div>
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Travel Time</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.relocation?.pricePerHour ?? relocation.rates?.travelTime ?? 0)}
-                      </span>
-                    </div>
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Distance</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.relocation?.pricePerKilometer ?? relocation.rates?.distance ?? 0)}
-                      </span>
-                    </div>
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Disassembly</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.disassembling?.appliedPrice ?? relocation.rates?.disassemblyHours ?? 0)}
-                      </span>
-                    </div>
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Assembly</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.assembling?.appliedPrice ?? relocation.rates?.assemblyHours ?? 0)}
-                      </span>
-                    </div>
-                    <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
-                      <span className="text-slate-400 block font-medium">Packing</span>
-                      <span className="font-extrabold text-primary">
-                        {formatCurrency(relocation.packing?.appliedPrice ?? relocation.rates?.packingHours ?? 0)}
-                      </span>
+                {/* Rates Card (hidden for Crew/Driver/Staff without Finance access) */}
+                {canViewCommercialPrices && (
+                  <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800 space-y-3">
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                      Rates Structure
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Cubic Meter</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.relocation?.pricePerMeterCubic ?? relocation.rates?.cubicMeter ?? 0)}
+                        </span>
+                      </div>
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Travel Time</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.relocation?.pricePerHour ?? relocation.rates?.travelTime ?? 0)}
+                        </span>
+                      </div>
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Distance</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.relocation?.pricePerKilometer ?? relocation.rates?.distance ?? 0)}
+                        </span>
+                      </div>
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Disassembly</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.disassembling?.appliedPrice ?? relocation.rates?.disassemblyHours ?? 0)}
+                        </span>
+                      </div>
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Assembly</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.assembling?.appliedPrice ?? relocation.rates?.assemblyHours ?? 0)}
+                        </span>
+                      </div>
+                      <div className="bg-white dark:bg-boxdark p-2.5 rounded-lg border border-slate-200/60 dark:border-strokedark">
+                        <span className="text-slate-400 block font-medium">Packing</span>
+                        <span className="font-extrabold text-primary">
+                          {formatCurrency(relocation.packing?.appliedPrice ?? relocation.rates?.packingHours ?? 0)}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -1356,7 +1370,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 1: Offers */}
-      {tabIndex === 1 && (
+      {activeTabId === 'offers' && canViewCommercialPrices && (
         <JobOffermodule
           type="offer"
           job={job}
@@ -1365,7 +1379,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 2: Financial */}
-      {tabIndex === 2 && (
+      {activeTabId === 'financial' && canViewCommercialPrices && (
         <div className="space-y-6">
           <FinanceModule
             data={job?.package}
@@ -1390,7 +1404,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 3: Appointments */}
-      {tabIndex === 3 && (
+      {activeTabId === 'appointments' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-5 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100 dark:border-strokedark">
             <div>
@@ -1577,7 +1591,7 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 4: Execution */}
-      {tabIndex === 4 && (
+      {activeTabId === 'execution' && (
         <JobExecutionTab
           job={job}
           onRefresh={() => {
@@ -1588,21 +1602,21 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 5: Documents */}
-      {tabIndex === 5 && (
+      {activeTabId === 'documents' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 shadow-xs">
           <DocumentSelected id={job?.customer?._id} />
         </div>
       )}
 
       {/* Tab 6: Communication */}
-      {tabIndex === 6 && (
+      {activeTabId === 'communication' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 shadow-xs">
           <CommunicationLog id={job?._id} />
         </div>
       )}
 
       {/* Tab 7: Email */}
-      {tabIndex === 7 && (
+      {activeTabId === 'email' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 shadow-xs">
           <EmailLayout
             customerId={job?.customer?._id}
@@ -1612,14 +1626,14 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* Tab 8: task / Tasks */}
-      {tabIndex === 8 && (
+      {activeTabId === 'task' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 shadow-xs">
           <TaskPage jobId={job._id} />
         </div>
       )}
 
       {/* Tab 9: Activity */}
-      {tabIndex === 9 && (
+      {activeTabId === 'activity' && (
         <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 shadow-xs">
           <QuotesActivity invoiceData={job?.offer[0]} />
         </div>

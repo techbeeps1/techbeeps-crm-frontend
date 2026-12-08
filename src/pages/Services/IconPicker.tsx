@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MdCloudUpload, MdCode, MdCheckCircle } from 'react-icons/md';
 import { sanitizeSvg } from '../../utils/sanitizeUtil';
+import { toast } from 'react-toastify';
 
 interface IconPickerProps {
   control?: any;
@@ -40,7 +41,7 @@ const IconPicker: React.FC<IconPickerProps> = ({
       };
       reader.readAsText(file);
     } else {
-      alert('Please upload a valid .svg vector file.');
+      toast.error('Please upload a valid .svg vector file.');
     }
   };
 

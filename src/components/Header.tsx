@@ -13,12 +13,15 @@ const Header = (props: {
         {/* Left Side: Mobile Hamburger & Search/Title */}
         <div className="flex items-center gap-3">
           <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded={Boolean(props.sidebarOpen)}
             aria-controls="sidebar"
             onClick={(e) => {
               e.stopPropagation();
               props.setSidebarOpen(!props.sidebarOpen);
             }}
-            className="block rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-xs hover:bg-slate-50 dark:border-strokedark dark:bg-boxdark dark:text-slate-200 lg:hidden focus:outline-none"
+            className="block rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-xs hover:bg-slate-50 dark:border-strokedark dark:bg-boxdark dark:text-slate-200 lg:hidden"
           >
             <svg
               className="w-5 h-5 fill-current"

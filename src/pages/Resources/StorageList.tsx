@@ -401,7 +401,63 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    {/* Mobile Card Layout (< 768px / 390px viewport) */}
+                    <div className="md:hidden p-3 space-y-3">
+                        {paginatedData.length > 0 ? (
+                            paginatedData.map((item: any, index: number) => {
+                                const unitName = item?.name || item?.storageName || item?.storageLocation?.name || item?.storageCode || 'Unnamed';
+                                const customerName = item?.customer
+                                    ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim() || item.customer.companyName || 'Assigned'
+                                    : 'Unassigned';
+                                const warehouseName = item?.warehouse?.name || item?.warehouse?.city || 'N/A';
+                                const capacity = item?.cubicMeter ?? 0;
+                                const fillPct = typeof item?.fillPercentage === 'number'
+                                    ? item.fillPercentage
+                                    : (item?.usedCubicMeter && capacity ? Math.round((Number(item.usedCubicMeter) / Number(capacity)) * 100) : 0);
+                                return (
+                                    <div
+                                        key={`mobile-storage-${item._id || index}`}
+                                        className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 space-y-2.5 shadow-2xs"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedStaff(item)}
+                                                    className="text-left font-bold text-sm text-slate-800 hover:text-primary truncate block max-w-full cursor-pointer"
+                                                >
+                                                    {unitName}
+                                                </button>
+                                                <span className="text-[11px] font-semibold text-slate-500">
+                                                    #{item?.storageCode || 'N/A'} · {item?.storageType || 'Standard'}
+                                                </span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                aria-label={`View storage ${unitName}`}
+                                                onClick={() => setSelectedStaff(item)}
+                                                className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-primary hover:text-white transition-all shrink-0 cursor-pointer"
+                                            >
+                                                <RemoveRedEyeIcon style={{ fontSize: 16 }} />
+                                            </button>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-600 pt-2 border-t border-slate-200/70">
+                                            <div className="truncate"><span className="text-slate-400">Customer:</span> {customerName}</div>
+                                            <div className="truncate text-right"><span className="text-slate-400">Warehouse:</span> {warehouseName}</div>
+                                            <div><span className="text-slate-400">Capacity:</span> {capacity} m³ ({fillPct}%)</div>
+                                            <div className="text-right font-semibold">{item?.storageStatus || 'Available'}</div>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <div className="py-8 text-center text-slate-400 text-sm">
+                                No storage units found.
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50/50 select-none">

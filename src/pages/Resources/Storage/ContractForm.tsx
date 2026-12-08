@@ -8,6 +8,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { useForm } from 'react-hook-form';
 import { apiPath } from '../../../../apiPath';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 import Loader from '../../../common/Loader/index';
 import ReactDatePicker from '../../../common/ReactDatepicker';
 import { MdReceipt, MdClose, MdEdit } from 'react-icons/md';
@@ -66,7 +67,7 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
             }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || "Something went wrong. Please try again.";
-            alert(errorMessage);
+            toast.error(errorMessage);
         } finally {
             setLoading(false);
         }

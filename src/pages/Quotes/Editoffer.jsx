@@ -8,6 +8,7 @@ import PercentIcon from '@mui/icons-material/Percent';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiPath } from '../../../apiPath';
+import { toast } from 'react-toastify';
 import axios from 'axios';
 import { UserContext } from '../../UserContext';
 import Loader from '../../common/Loader';
@@ -308,11 +309,11 @@ const Editoffer = ({ display, offer, onclose }) => {
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      alert(`Revision created: #${response.data?.newQuote?.index || 'New revision'}`);
+      toast.success(`Revision created: #${response.data?.newQuote?.index || 'New revision'}`);
       navigate(`/offer/${response.data?.newQuote?._id}`);
     } catch (err) {
       console.error('Error creating revision:', err);
-      alert(err.response?.data?.message || err.message || 'Failed to create revision');
+      toast.error(err.response?.data?.message || err.message || 'Failed to create revision');
     } finally {
       setIsSubmitting(false);
     }
@@ -320,11 +321,11 @@ const Editoffer = ({ display, offer, onclose }) => {
 
   const handleInvoice = async (data) => {
     if (isQuoteAccepted) {
-      alert('Cannot modify an accepted quotation. The accepted agreement is frozen. Please create a revision.');
+      toast.error('Cannot modify an accepted quotation. The accepted agreement is frozen. Please create a revision.');
       return;
     }
     if (isQuoteSuperseded) {
-      alert('Cannot modify a superseded quotation version. Please edit the active revision.');
+      toast.error('Cannot modify a superseded quotation version. Please edit the active revision.');
       return;
     }
 
@@ -335,7 +336,7 @@ const Editoffer = ({ display, offer, onclose }) => {
         `${apiPath}/finance/update/${Id}`,
         finalData
       );
-      alert('Offer updated successfully');
+      toast.success('Offer updated successfully');
       if (display === 'none') {
         onclose && onclose();
       } else {
@@ -343,7 +344,7 @@ const Editoffer = ({ display, offer, onclose }) => {
       }
     } catch (error) {
       console.error('Error updating offer:', error);
-      alert(error.response?.data?.message || 'Error updating offer proposal');
+      toast.error(error.response?.data?.message || 'Error updating offer proposal');
     } finally {
       setIsSubmitting(false);
     }

@@ -372,7 +372,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
                   C
                 </div>
                 <div>
-                  <h1 className="text-white text-base font-bold tracking-tight">CRM</h1>
+                  <span className="block text-white text-base font-bold tracking-tight">CRM</span>
                   <p className="text-[11px] text-slate-400">Dashboard</p>
                 </div>
               </>
@@ -406,7 +406,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
       </div>
 
       {/* Menu */}
-      <div className="p-3 overflow-y-auto h-[calc(100vh-75px)] [&::-webkit-scrollbar]:w-1
+      <nav aria-label="Main navigation" className="p-3 overflow-y-auto h-[calc(100vh-75px)] [&::-webkit-scrollbar]:w-1
   [&::-webkit-scrollbar-track]:bg-primary/20
   [&::-webkit-scrollbar-thumb]:bg-primary">
         <ul className="space-y-2">
@@ -570,7 +570,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
             );
           })}
         </ul>
-      </div>
+      </nav>
     </aside>
     </>
   );

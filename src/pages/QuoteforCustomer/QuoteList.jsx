@@ -419,8 +419,64 @@ const QuoteList = ({ customerId }) => {
           </div>
         </div>
 
-        {/* Offers Table */}
-        <div className="overflow-x-auto">
+        {/* Mobile Card Layout (< 768px / 390px viewport) */}
+        <div className="md:hidden p-3 space-y-3">
+          {paginatedData.length > 0 ? (
+            paginatedData.map((item) => {
+              const clientFullName = item.customer
+                ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim()
+                : 'Unknown Client';
+              return (
+                <div
+                  key={`mobile-quote-${item._id}`}
+                  className="rounded-xl border border-slate-200/80 dark:border-strokedark bg-slate-50/50 dark:bg-slate-800/40 p-3.5 space-y-2.5 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/offer-detail/${item._id}`)}
+                        className="font-mono font-bold text-sm text-primary dark:text-blue-400 hover:underline text-left cursor-pointer"
+                      >
+                        # {item.index || 'N/A'}
+                      </button>
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                        {clientFullName}
+                      </div>
+                      {item.customer?.email && (
+                        <div className="text-xs text-slate-400 truncate">{item.customer.email}</div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`View quote ${item.index || ''}`}
+                      onClick={() => navigate(`/offer-detail/${item._id}`)}
+                      className="p-2 rounded-lg bg-white dark:bg-boxdark border border-slate-200 dark:border-strokedark text-slate-600 dark:text-slate-300 hover:bg-primary hover:text-white transition-all shrink-0 cursor-pointer"
+                    >
+                      <VisibilityIcon fontSize="small" />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-strokedark text-xs">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {formatCurrency(item.total || 0)}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {item.date ? new Date(item.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A'}
+                    </span>
+                    <span>{getStatusBadge(item.status)}</span>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-8 text-center text-slate-400 text-sm">
+              No offer proposals found.
+            </div>
+          )}
+        </div>
+
+        {/* Offers Table (Desktop >= 768px) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-strokedark bg-slate-100/70 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
