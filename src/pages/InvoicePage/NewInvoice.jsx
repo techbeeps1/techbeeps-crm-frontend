@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { confirmAction } from '../../components/common/ConfirmDialogHost';
+import { flattenFormErrors, handleFormValidationErrors } from '../../utils/formErrorHelper';
 import { Autocomplete, TextField } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
@@ -496,7 +497,7 @@ const NewInvoice = () => {
                         </button>
                         <button
                             type="button"
-                            onClick={handleSubmit(onSubmit)}
+                            onClick={handleSubmit(onSubmit, handleFormValidationErrors)}
                             disabled={isSubmitting}
                             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-black text-xs shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -506,7 +507,20 @@ const NewInvoice = () => {
                     </div>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <form onSubmit={handleSubmit(onSubmit, handleFormValidationErrors)} className="space-y-6">
+                    {Object.keys(errors).length > 0 && (
+                        <div
+                            role="alert"
+                            className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs space-y-1.5"
+                        >
+                            <div className="font-bold text-sm">Please fix the following errors before saving:</div>
+                            <ul className="list-disc list-inside space-y-0.5">
+                                {flattenFormErrors(errors).map((errItem, idx) => (
+                                    <li key={`${errItem.path}-${idx}`}>{errItem.message}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
                     {/* Card 1: Client & Package Selection */}
                     <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-5 md:p-6 shadow-xs space-y-5">
                         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-strokedark">

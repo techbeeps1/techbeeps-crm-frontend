@@ -10,6 +10,7 @@ import { calculateCommercialTotals } from '../../../utils/moneyCalculator';
 import { getStandardTaxOptions } from '../../../utils/taxCatalog';
 import { generateTargetLines, reconcilePackageLines, deriveComponentId } from '../../../utils/packageLineRebuilder';
 import { convertToTimeFormat, handleTimeToQuantity } from '../../../utils/timeUtil';
+import { getDefaultVatBasis } from '../../../utils/availableSettingsCache';
 
 
 const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appendedItemsRef, rooms, selectedServices }) => {
@@ -22,8 +23,20 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
 
     const [templateList, setTemplate] = useState([]);
     const { register, control, watch, formState: { errors }, setValue } = useFormContext() as any;
-    const initialVat = watch('offer.vat') || packageData?.vat || 'exclusive';
+    const initialVat = watch('offer.vat') || 'exclusive';
     const [vatSelected, setVatSelected] = useState(initialVat);
+
+    useEffect(() => {
+        if (watch('offer.vat')) return;
+        let mounted = true;
+        getDefaultVatBasis().then((defaultBasis) => {
+            if (mounted && !watch('offer.vat')) {
+                setVatSelected(defaultBasis);
+                setValue('offer.vat', defaultBasis);
+            }
+        });
+        return () => { mounted = false; };
+    }, []);
     const [salesgroup, setSales] = useState([]);
     const [inputField, setInputFields] = useState([]);
     const [estimateData, setEstimateData] = useState<any>();
@@ -664,7 +677,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                                 <div className='text-lg font-semibold'>+ {formatCurrency(taxTotal || 0)} </div>
                             </div>
                             <div className="grid grid-cols-2 mb-2">
-                                <div className='text-lg font-bold text-primary'>Total:</div>
+                                <div className='text-lg font-bold text-primary'>Total (incl. VAT):</div>
                                 <div className='text-lg font-bold text-primary'>= {formatCurrency(total || 0)}</div>
                             </div>
                         </>

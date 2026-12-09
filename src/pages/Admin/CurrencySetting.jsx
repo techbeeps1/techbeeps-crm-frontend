@@ -9,7 +9,7 @@ import {
   setCurrencySettings,
   formatCurrency,
 } from '../../utils/currencyUtil';
-import { getAvailableSettings } from '../../utils/availableSettingsCache';
+import { getAvailableSettings, invalidateAvailableSettingsCache } from '../../utils/availableSettingsCache';
 import {
   MdOutlinePayments,
   MdCheckCircle,
@@ -23,6 +23,7 @@ const MoneyFormatSettings = () => {
   const [selectedCurrency, setSelectedCurrency] = useState(initial.code || 'USD');
   const [symbolPosition, setSymbolPosition] = useState(initial.position || 'before');
   const [decimalPlaces, setDecimalPlaces] = useState(initial.decimals !== undefined ? initial.decimals : 2);
+  const [defaultVatBasis, setDefaultVatBasis] = useState('exclusive');
   const [saving, setSaving] = useState(false);
 
   const { register, handleSubmit, setValue } = useForm({
@@ -44,6 +45,9 @@ const MoneyFormatSettings = () => {
           setSelectedCurrency(code);
           setSymbolPosition(pos);
           setDecimalPlaces(dec);
+          if (d.defaultVatBasis === 'inclusive' || d.defaultVatBasis === 'exclusive') {
+            setDefaultVatBasis(d.defaultVatBasis);
+          }
           setValue('currency', code);
 
           const matched = SUPPORTED_CURRENCIES.find((c) => c.code === code) || SUPPORTED_CURRENCIES[0];
@@ -78,7 +82,9 @@ const MoneyFormatSettings = () => {
         currencySymbol: symbol,
         currencyPosition: symbolPosition,
         currencyDecimals: decimalPlaces,
+        defaultVatBasis,
       });
+      invalidateAvailableSettingsCache();
 
       setCurrencySettings({
         code,
@@ -225,6 +231,21 @@ const MoneyFormatSettings = () => {
               <option value={0}>0 Decimals (e.g. 100)</option>
               <option value={2}>2 Decimals (e.g. 100.00)</option>
               <option value={3}>3 Decimals (e.g. 100.000)</option>
+            </select>
+          </div>
+
+          {/* Default VAT Basis */}
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold text-black dark:text-white mb-1.5">
+              Default VAT Basis (Quotes & Valuation)
+            </label>
+            <select
+              value={defaultVatBasis}
+              onChange={(e) => setDefaultVatBasis(e.target.value)}
+              className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
+            >
+              <option value="exclusive">Excluding VAT (Excl. VAT)</option>
+              <option value="inclusive">Including VAT (Incl. VAT)</option>
             </select>
           </div>
         </div>

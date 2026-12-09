@@ -294,6 +294,17 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
         responseType: 'blob',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      if (response.data?.type && response.data.type.includes('application/json')) {
+        const text = await response.data.text();
+        let errMsg = 'Failed to generate PDF';
+        try {
+          errMsg = JSON.parse(text)?.message || errMsg;
+        } catch {
+          // ignore parse error
+        }
+        toast.error(errMsg);
+        return;
+      }
       const blob = new Blob([response.data], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');

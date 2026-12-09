@@ -26,6 +26,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
 
   // Pure Tailwind Search, Sorting, and Pagination state
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState(serverPagination?.statusFilter || 'All');
   const [entriesPerPage, setEntriesPerPage] = useState(serverPagination?.entriesPerPage || 50);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortConfig, setSortConfig] = useState({ key: 'customerIndex', direction: 'desc' });
@@ -73,6 +74,47 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
     }
   };
 
+  const resolveCustomerCountry = (item) => {
+    const addr = Array.isArray(item?.address) ? item.address[0] : item?.address;
+    if (addr?.country && String(addr.country).trim()) {
+      return String(addr.country).trim();
+    }
+    const pc = String(addr?.postcode || '').trim();
+    if (/^[1-9][0-9]{3}\s?[A-Za-z]{2}$/.test(pc)) {
+      return 'Netherlands';
+    }
+    return '';
+  };
+
+  const getCustomerStatusBadge = (item) => {
+    if (item?.gdprAnonymised) {
+      return {
+        label: 'Anonymised',
+        cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+        dot: 'bg-amber-500',
+      };
+    }
+    if (item?.status === 'Inactive') {
+      return {
+        label: 'Archived',
+        cls: 'bg-slate-100 text-slate-600 border-slate-300/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        dot: 'bg-slate-400',
+      };
+    }
+    if (item?.status === 'Suspended') {
+      return {
+        label: 'Suspended',
+        cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+        dot: 'bg-rose-500',
+      };
+    }
+    return {
+      label: 'Active',
+      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
+      dot: 'bg-emerald-500',
+    };
+  };
+
   // Dynamic statistics calculation
   const totalCustomers = serverPagination ? serverPagination.totalCount : (data ? data.length : 0);
   const commercialCount = data ? data.filter(item => String(item?.typeOfCustomer || '').toLowerCase() === 'commerical' || String(item?.typeOfCustomer || '').toLowerCase() === 'commercial').length : 0;
@@ -81,7 +123,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
     if (!data) return 0;
     const countriesSet = new Set(
       data
-        .map(item => item?.address?.[0]?.country)
+        .map(item => resolveCustomerCountry(item))
         .filter(Boolean)
     );
     return countriesSet.size;
@@ -90,6 +132,16 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
   // Filtered and Sorted Data computation using React useMemo
   const processedData = useMemo(() => {
     let result = Array.isArray(data) ? [...data] : [];
+
+    // Client-side Status Filtering (when serverPagination doesn't already filter)
+    if (!serverPagination && statusFilter && statusFilter !== 'All') {
+      result = result.filter((item) => {
+        const s = item?.status || 'Active';
+        if (statusFilter === 'Inactive') return s === 'Inactive';
+        if (statusFilter === 'Active') return s === 'Active';
+        return s === statusFilter;
+      });
+    }
 
     // Search Filtering
     if (searchTerm && searchTerm.trim() !== '') {
@@ -105,7 +157,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
         const mobile = String(item?.mobile || '').toLowerCase();
         const cleanContact = contact.replace(/[\s\-\(\)\.]+/g, '');
         const cleanMobile = mobile.replace(/[\s\-\(\)\.]+/g, '');
-        const country = String(item?.address?.[0]?.country || '').toLowerCase();
+        const country = resolveCustomerCountry(item).toLowerCase();
         const indexVal = String(item?.customerIndex || item?.leadIndex || '').toLowerCase();
 
         return (
@@ -133,8 +185,8 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
           aVal = `${a?.firstName || ''} ${a?.lastName || ''}`.toLowerCase();
           bVal = `${b?.firstName || ''} ${b?.lastName || ''}`.toLowerCase();
         } else if (sortConfig.key === 'country') {
-          aVal = String(a?.address?.[0]?.country || '').toLowerCase();
-          bVal = String(b?.address?.[0]?.country || '').toLowerCase();
+          aVal = resolveCustomerCountry(a).toLowerCase();
+          bVal = resolveCustomerCountry(b).toLowerCase();
         } else if (sortConfig.key === 'customerIndex' || sortConfig.key === 'leadIndex') {
           aVal = Number(a?.customerIndex || a?.leadIndex || 0);
           bVal = Number(b?.customerIndex || b?.leadIndex || 0);
@@ -341,24 +393,45 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
             <span>entries</span>
           </div>
 
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <SearchIcon style={{ fontSize: 18 }} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              aria-label="Search customers"
-              placeholder="Search customers..."
-              value={searchTerm}
+          {/* Status Filter + Search Box */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <select
+              aria-label="Filter by customer status"
+              value={serverPagination?.statusFilter ?? statusFilter}
               onChange={(e) => {
                 const val = e.target.value;
-                setSearchTerm(val);
+                setStatusFilter(val);
                 setCurrentPage(1);
-                if (serverPagination?.onSearchChange) {
-                  serverPagination.onSearchChange(val);
+                if (serverPagination?.onStatusFilterChange) {
+                  serverPagination.onStatusFilterChange(val);
                 }
               }}
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm placeholder:text-slate-400"
-            />
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm cursor-pointer"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Archived / Inactive</option>
+              <option value="Suspended">Suspended</option>
+            </select>
+
+            <div className="relative w-full sm:w-64">
+              <SearchIcon style={{ fontSize: 18 }} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                aria-label="Search customers"
+                placeholder="Search customers..."
+                value={searchTerm}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchTerm(val);
+                  setCurrentPage(1);
+                  if (serverPagination?.onSearchChange) {
+                    serverPagination.onSearchChange(val);
+                  }
+                }}
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm placeholder:text-slate-400"
+              />
+            </div>
           </div>
         </div>
 
@@ -376,13 +449,24 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
                       {getInitials(item?.firstName, item?.lastName)}
                     </div>
                     <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/customers/${item._id}`)}
-                        className="text-left font-semibold text-sm text-slate-800 dark:text-slate-100 hover:text-primary truncate block max-w-full cursor-pointer"
-                      >
-                        {`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || item?.fullName || item?.companyName || 'Unnamed'}
-                      </button>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/customers/${item._id}`)}
+                          className="text-left font-semibold text-sm text-slate-800 dark:text-slate-100 hover:text-primary truncate block max-w-full cursor-pointer"
+                        >
+                          {`${item?.firstName || ''} ${item?.lastName || ''}`.trim() || item?.fullName || item?.companyName || 'Unnamed'}
+                        </button>
+                        {(() => {
+                          const badge = getCustomerStatusBadge(item);
+                          return (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge.cls}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`}></span>
+                              {badge.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
                       <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         #{item?.customerIndex || item?.leadIndex || index + 1}
                         {item?.companyName ? ` · ${item.companyName}` : ''}
@@ -409,10 +493,10 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
                       <PhoneIcon style={{ fontSize: 14 }} className="text-slate-400 shrink-0" />
                       <span className="truncate">{item?.contact || item?.mobile || 'No contact'}</span>
                     </span>
-                    {item?.address?.[0]?.country && (
+                    {resolveCustomerCountry(item) && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
                         <PublicIcon style={{ fontSize: 12 }} className="text-slate-400" />
-                        {item.address[0].country}
+                        {resolveCustomerCountry(item)}
                       </span>
                     )}
                   </div>
@@ -476,6 +560,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
                     <UnfoldMoreIcon style={{ fontSize: 14 }} className="text-slate-400" />
                   </div>
                 </th>
+                <th className="py-3.5 px-4 text-left">Status</th>
                 <th className="py-3.5 px-4 text-center">Action</th>
               </tr>
             </thead>
@@ -540,14 +625,27 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
 
                     {/* Country Badge */}
                     <td className="py-3.5 px-4">
-                      {item?.address?.[0]?.country ? (
+                      {resolveCustomerCountry(item) ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
                           <PublicIcon style={{ fontSize: 14 }} className="text-slate-400" />
-                          {item.address[0].country}
+                          {resolveCustomerCountry(item)}
                         </span>
                       ) : (
                         <span className="text-slate-400 italic text-xs">N/A</span>
                       )}
+                    </td>
+
+                    {/* Status Badge */}
+                    <td className="py-3.5 px-4">
+                      {(() => {
+                        const badge = getCustomerStatusBadge(item);
+                        return (
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${badge.cls}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`}></span>
+                            {badge.label}
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     {/* Actions */}
@@ -566,7 +664,7 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 dark:text-slate-500 text-sm">
+                  <td colSpan={7} className="py-8 text-center text-slate-400 dark:text-slate-500 text-sm">
                     No customers found matching your search.
                   </td>
                 </tr>

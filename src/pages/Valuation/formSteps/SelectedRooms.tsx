@@ -29,8 +29,24 @@ const SelectedRooms: React.FC<any> = ({
     }
   }, [selectItem]);
 
+  const unfinishedRooms = Array.isArray(selectedRoom)
+    ? selectedRoom.filter((room: any) => !room?.finished)
+    : [];
+
   return (
     <div className="px-10 py-5">
+      {(!Array.isArray(selectedRoom) || selectedRoom.length === 0) && (
+        <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          <strong>No rooms added:</strong> Add at least one room below and configure its items before continuing to the next step.
+        </div>
+      )}
+      {unfinishedRooms.length > 0 && (
+        <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          <strong>Action required to continue:</strong> Click{' '}
+          {unfinishedRooms.map((r: any) => r?.name || r?.roomTypeName || 'Room').join(', ')}{' '}
+          below to add items/boxes or mark the room complete before clicking <strong>Next</strong>.
+        </div>
+      )}
       <div className="space-y-2">
         {selectedRoom &&
           selectedRoom.map((room: any, index: any) => (
@@ -39,7 +55,9 @@ const SelectedRooms: React.FC<any> = ({
               onClick={() => {
                 setSelectItem({ ...room, index: index });
               }}
-              className={`flex bg-white items-center justify-between shadow p-4 border border-gray rounded-md`}
+              className={`flex bg-white items-center justify-between shadow p-4 border rounded-md cursor-pointer transition hover:border-primary ${
+                room.finished ? 'border-emerald-200' : 'border-amber-300'
+              }`}
             >
               <div className="flex items-center gap-4">
                 <div
@@ -53,12 +71,25 @@ const SelectedRooms: React.FC<any> = ({
                   }}
                   dangerouslySetInnerHTML={{ __html: sanitizeSvg(room?.icon) }}
                 />
-                <span className="font-bold text-lg">
-                  {room?.name || room?.roomTypeName}
-                </span>
+                <div>
+                  <span className="font-bold text-lg block">
+                    {room?.name || room?.roomTypeName}
+                  </span>
+                  {!room.finished && (
+                    <span className="text-xs font-medium text-amber-700">
+                      Empty / incomplete — click to add items
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex font-bold px-3 text-3xl">
-                {room.finished && '✓'}
+              <div className="flex items-center gap-2 font-bold px-3">
+                {room.finished ? (
+                  <span className="text-emerald-600 text-2xl">✓</span>
+                ) : (
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                    Incomplete
+                  </span>
+                )}
               </div>
             </div>
           ))}

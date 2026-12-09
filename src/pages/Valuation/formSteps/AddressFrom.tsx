@@ -221,7 +221,8 @@ const AddressForm: React.FC<any> = ({ countries, type, property }) => {
                     <label htmlFor="floor" className="block text-lg font-medium">On which floor?*</label>
                     <input
                         {...register(`${type}.floor`, { required: "Floor information is required." })}
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         id="floor"
                         className="mt-1 font-medium block w-full px-4 py-2 border border-gray shadow focus:outline-none focus:ring-2 focus:ring-blue"
                     />

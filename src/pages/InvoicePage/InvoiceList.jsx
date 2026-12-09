@@ -96,7 +96,7 @@ const InvoiceList = ({ customerId }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalInvoices, setTotalInvoices] = useState(0);
   const [serverTotalPages, setServerTotalPages] = useState(1);
-  const [sortConfig, setSortConfig] = useState({ key: 'index', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'date', direction: 'desc' });
 
   let navigate = useNavigate();
   const { id, role, userData, isAdmin } = useContext(UserContext) || {};
@@ -212,18 +212,52 @@ const InvoiceList = ({ customerId }) => {
       let valB = '';
 
       if (sortConfig.key === 'index') {
-        valA = String(a?.index || '');
-        valB = String(b?.index || '');
-        return sortConfig.direction === 'asc'
-          ? valA.localeCompare(valB, undefined, { numeric: true })
-          : valB.localeCompare(valA, undefined, { numeric: true });
+        const parseSeq = (item) => {
+          const raw = String(item?.index || '').trim();
+          const yearSeq = raw.match(/(\d{4})\D+(\d+)/);
+          if (yearSeq) {
+            return Number(yearSeq[1]) * 1000000 + Number(yearSeq[2]);
+          }
+          const numOnly = raw.match(/(\d+)/);
+          if (numOnly) {
+            return Number(numOnly[1]);
+          }
+          return 0;
+        };
+        const seqA = parseSeq(a);
+        const seqB = parseSeq(b);
+        if (seqA !== seqB) {
+          return sortConfig.direction === 'asc' ? seqA - seqB : seqB - seqA;
+        }
+        const timeA = new Date(a?.date || a?.createdAt || 0).getTime();
+        const timeB = new Date(b?.date || b?.createdAt || 0).getTime();
+        return sortConfig.direction === 'asc' ? timeA - timeB : timeB - timeA;
       } else if (sortConfig.key === 'name') {
         valA = a?.customer?.firstName ? `${a.customer.firstName} ${a.customer.lastName || ''}` : '';
         valB = b?.customer?.firstName ? `${b.customer.firstName} ${b.customer.lastName || ''}` : '';
       } else if (sortConfig.key === 'date') {
-        valA = new Date(a?.date || a?.createdAt || 0).getTime();
-        valB = new Date(b?.date || b?.createdAt || 0).getTime();
-        return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
+        const parseDateMs = (item) => {
+          const raw = item?.date || item?.issueDateFormatted || item?.createdAt;
+          if (!raw) return 0;
+          if (typeof raw === 'string') {
+            const ddmmyyyy = raw.trim().match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+            if (ddmmyyyy) {
+              return new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1])).getTime();
+            }
+          }
+          const ms = new Date(raw).getTime();
+          if (!Number.isNaN(ms)) return ms;
+          const fallback = new Date(item?.createdAt || 0).getTime();
+          return Number.isNaN(fallback) ? 0 : fallback;
+        };
+        valA = parseDateMs(a);
+        valB = parseDateMs(b);
+        if (valA !== valB) {
+          return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
+        }
+        const createdA = new Date(a?.createdAt || 0).getTime() || 0;
+        const createdB = new Date(b?.createdAt || 0).getTime() || 0;
+        return sortConfig.direction === 'asc' ? createdA - createdB : createdB - createdA;
       } else if (sortConfig.key === 'total') {
         valA = Number(a?.total || 0);
         valB = Number(b?.total || 0);

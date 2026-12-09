@@ -530,6 +530,44 @@ const LeadDetail = () => {
                 </p>
               </div>
 
+              {(customerData?.typeOfCustomer === 'Commercial' ||
+                customerData?.typeOfCustomer === 'Commerical' ||
+                customerData?.companyName ||
+                customerData?.kvkNumber ||
+                customerData?.vatNumber) && (
+                <>
+                  <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
+                      <BusinessIcon style={{ fontSize: 16 }} />
+                      <span>Company Name</span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      {customerData?.companyName || 'N/A'}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
+                      <BusinessIcon style={{ fontSize: 16 }} />
+                      <span>KvK Number</span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      {customerData?.kvkNumber || 'N/A'}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
+                      <BusinessIcon style={{ fontSize: 16 }} />
+                      <span>VAT Number</span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      {customerData?.vatNumber || 'N/A'}
+                    </p>
+                  </div>
+                </>
+              )}
+
               {/* Gender */}
               <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">

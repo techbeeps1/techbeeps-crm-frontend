@@ -23,6 +23,25 @@ export interface DutchAddressResult {
   message?: string;
 }
 
+export function isValidDutchPostcode(postcode: string | null | undefined): boolean {
+  return /^[1-9][0-9]{3}\s?[A-Za-z]{2}$/.test(String(postcode || '').trim());
+}
+
+export function formatDutchPostcode(postcode: string | null | undefined): string {
+  const clean = String(postcode || '').trim().toUpperCase();
+  const match = clean.match(/^([1-9][0-9]{3})\s*([A-Z]{2})$/);
+  return match ? `${match[1]} ${match[2]}` : clean;
+}
+
+export function validateDutchPostcode(postcode: string | null | undefined): true | string {
+  const trimmed = String(postcode || '').trim();
+  if (!trimmed) return 'Postal Code is required';
+  if (!isValidDutchPostcode(trimmed)) {
+    return 'Please enter a valid Dutch postcode (e.g. 1234 AB)';
+  }
+  return true;
+}
+
 export interface DutchAddressLookupParams {
   postcode?: string;
   houseNumber?: string;

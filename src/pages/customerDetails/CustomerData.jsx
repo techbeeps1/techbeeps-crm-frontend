@@ -207,8 +207,35 @@ const CustomerData = ({ customerData, handleCustomer }) => {
         <div className="flex items-center flex-wrap gap-2.5">
           {/* Start New Valuation */}
           <button
-            onClick={() => navigateTo(`/intake/customer/${customerData._id}`)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-md shadow-purple-600/20 transition-all cursor-pointer"
+            type="button"
+            onClick={() => {
+              if (
+                customerData?.status === 'Inactive' ||
+                customerData?.status === 'Suspended' ||
+                customerData?.isDeleted ||
+                customerData?.gdprAnonymised
+              ) {
+                toast.error('Cannot start a new valuation for an archived or inactive customer.');
+                return;
+              }
+              navigateTo(`/intake/customer/${customerData._id}`);
+            }}
+            title={
+              customerData?.status === 'Inactive' ||
+              customerData?.status === 'Suspended' ||
+              customerData?.isDeleted ||
+              customerData?.gdprAnonymised
+                ? 'Blocked: Customer is archived/inactive'
+                : 'Start New Valuation'
+            }
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              customerData?.status === 'Inactive' ||
+              customerData?.status === 'Suspended' ||
+              customerData?.isDeleted ||
+              customerData?.gdprAnonymised
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed dark:bg-slate-800 dark:text-slate-400'
+                : 'bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-600/20 cursor-pointer'
+            }`}
           >
             <AssessmentIcon style={{ fontSize: 18 }} />
             <span>Start New Valuation</span>

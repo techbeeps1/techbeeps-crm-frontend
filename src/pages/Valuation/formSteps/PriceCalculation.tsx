@@ -675,8 +675,13 @@ useEffect(() => {
                 />
                 Use Engine v3 as Primary Price
             </label>
-            <div className="flex justify-between  gap-5 items-center p-4 mb-1 bg-[#1976d2] cursor-pointer text-white rounded">
-                <h3 className="text-xl font-medium">Total Price {useEngineV3Primary && engineV3Price !== null ? '(Engine v3)' : ''}: </h3>
+            <div className="flex justify-between gap-5 items-center p-4 mb-1 bg-[#1976d2] cursor-pointer text-white rounded">
+                <div>
+                    <h3 className="text-xl font-medium">
+                        Total Price {useEngineV3Primary && engineV3Price !== null ? '(Engine v3, excl. VAT)' : '(excl. VAT)'}:
+                    </h3>
+                    <span className="text-[11px] text-white/80 block">All estimated rates are calculated excl. VAT</span>
+                </div>
                 <span className="text-lg font-bold">{formatCurrency(totalPrice || 0)}</span>
             </div>
             </div>

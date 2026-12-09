@@ -5,8 +5,9 @@ import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import axios from 'axios';
 import { apiPath } from '../../../../apiPath';
 import { isValidPhoneNumber } from '../../../utils/phoneUtil';
+import { toast } from 'react-toastify';
 
-const CustomerForm: React.FC<any> = ({ type, customerid }) => {
+const CustomerForm: React.FC<any> = ({ type, customerid, preserveLoadAddress = false }) => {
   const [customers, setCustomers] = useState<any[]>([]);
   const {
     register,
@@ -155,7 +156,7 @@ const CustomerForm: React.FC<any> = ({ type, customerid }) => {
 
     if (customer) {
       setInitialLockedFields(computeInitialLockedFields(customer));
-      if (customer.address && customer.address.length > 0) {
+      if (!preserveLoadAddress && customer.address && customer.address.length > 0) {
         const addrId = typeof customer.address[0] === 'string' ? customer.address[0] : customer.address[0]?._id;
         if (addrId) {
           fetchAddresses(addrId);
@@ -174,6 +175,9 @@ const CustomerForm: React.FC<any> = ({ type, customerid }) => {
       setSelectedCustomer(customer);
       setValue(`${type}._id`, customer._id || '');
       setValue(`${type}.customerId`, customer._id || '');
+      setValue(`${type}.status`, customer.status || 'Active');
+      setValue(`${type}.isDeleted`, Boolean(customer.isDeleted));
+      setValue(`${type}.gdprAnonymised`, Boolean(customer.gdprAnonymised));
       setValue(`${type}.typeOfCustomer`, customer.typeOfCustomer || '');
       setValue(`${type}.companyName`, customer.companyName || '');
       setValue(`${type}.gender`, customer.gender || '');
@@ -323,27 +327,47 @@ const CustomerForm: React.FC<any> = ({ type, customerid }) => {
                     : personName || customer.email || 'Customer';
 
                   const phoneDisplay = customer.mobile || customer.contact || '';
+                  const isInactive =
+                    customer.status === 'Inactive' ||
+                    customer.status === 'Suspended' ||
+                    customer.isDeleted ||
+                    customer.gdprAnonymised;
 
                   return (
                     <div
                       key={customer._id}
                       onClick={() => {
+                        if (isInactive) {
+                          toast.error('Archived/inactive customers cannot be selected for a new valuation.');
+                          return;
+                        }
                         handleCustomerSelect(customer._id);
                         const selText = customer.companyName || personName || customer.email || '';
                         setSearchCustomer(selText);
                         setShowDropdown(false);
                       }}
-                      className="px-4 py-2 hover:bg-slate-50 cursor-pointer border-b border-gray-100 transition-colors"
+                      className={`px-4 py-2 border-b border-gray-100 transition-colors ${
+                        isInactive
+                          ? 'bg-slate-50 opacity-70 cursor-not-allowed'
+                          : 'hover:bg-slate-50 cursor-pointer'
+                      }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="font-medium text-slate-800">
                           {displayName}
                         </p>
-                        {isCommercial && (
-                          <span className="text-[11px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
-                            Company
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {isInactive && (
+                            <span className="text-[11px] font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 px-2 py-0.5 rounded">
+                              {customer.gdprAnonymised ? 'Anonymised' : customer.status || 'Inactive'}
+                            </span>
+                          )}
+                          {isCommercial && (
+                            <span className="text-[11px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                              Company
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
                         {customer.email && <span>{customer.email}</span>}

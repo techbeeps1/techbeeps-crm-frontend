@@ -206,9 +206,27 @@ const ValuationPage: React.FC = () => {
       setSelectedServices(updatedSelectedServices);
     }
   }, [fetchservices, services]);
+  const isCustomerInactive = (cust: any) =>
+    Boolean(
+      cust &&
+        (cust.status === 'Inactive' ||
+          cust.status === 'Suspended' ||
+          cust.isDeleted ||
+          cust.gdprAnonymised),
+    );
+
+  const watchedCustomerForBanner = methods.watch('customer');
+  const customerIsInactive = isCustomerInactive(watchedCustomerForBanner);
+
   const handleNext = () => {
     if (activeStep === 0) {
       const customer = methods.watch('customer');
+      if (isCustomerInactive(customer)) {
+        notifyError(
+          'Cannot proceed with an archived or inactive customer. Please select an active customer or reactivate them first.',
+        );
+        return;
+      }
       if (
         !customer?.typeOfCustomer &&
         !customer?.firstName &&
@@ -267,6 +285,23 @@ const ValuationPage: React.FC = () => {
           .catch((err) =>
             console.error('Failed to sync completed profile to customer:', err),
           );
+      }
+    }
+
+    if (activeStep === 6) {
+      if (!Array.isArray(selectedRoom) || selectedRoom.length === 0) {
+        notifyError('Please add at least one room before continuing.');
+        return;
+      }
+      const unfinishedRooms = selectedRoom.filter((room: any) => !room?.finished);
+      if (unfinishedRooms.length > 0) {
+        const names = unfinishedRooms
+          .map((r: any) => r?.name || r?.roomTypeName || 'Room')
+          .join(', ');
+        notifyError(
+          `Please complete items/details for ${names} before continuing (click the room card to finish it).`,
+        );
+        return;
       }
     }
 
@@ -393,8 +428,18 @@ const ValuationPage: React.FC = () => {
         return roomsWithFinishedStatus || [];
       });
       methods.setValue('materials', jobData.materials || []);
-      methods.setValue('load', jobData.load);
-      methods.setValue('unload', jobData.unload);
+      const normalizedLoad = {
+        ...(jobData.load || {}),
+        floor: jobData.load?.floor !== undefined && jobData.load?.floor !== null ? String(jobData.load.floor) : '',
+        hasElevator: Boolean(jobData.load?.hasElevator ?? jobData.hasElevator),
+      };
+      const normalizedUnload = {
+        ...(jobData.unload || {}),
+        floor: jobData.unload?.floor !== undefined && jobData.unload?.floor !== null ? String(jobData.unload.floor) : '',
+        hasElevator: Boolean(jobData.unload?.hasElevator ?? jobData.unloadElevator),
+      };
+      methods.setValue('load', normalizedLoad);
+      methods.setValue('unload', normalizedUnload);
       methods.setValue('knownAddress', jobData.knownAddress !== undefined ? jobData.knownAddress : (jobData.unload?.city || jobData.unload?.postcode ? true : false));
       methods.setValue('customer', jobData.customer);
 
@@ -480,6 +525,11 @@ const ValuationPage: React.FC = () => {
       const customer = response.data?.customer;
       if (customer) {
         methods.setValue('customer', customer);
+        if (isCustomerInactive(customer)) {
+          notifyError(
+            'This customer is archived/inactive. Valuations cannot be started for inactive customers.',
+          );
+        }
         const headAddress = Array.isArray(customer.address)
           ? customer.address.find((addr: any) => addr.addressType === 'head') || customer.address[0]
           : null;
@@ -849,9 +899,23 @@ const ValuationPage: React.FC = () => {
               </div>
               <form onSubmit={methods.handleSubmit(onSubmit)}>
                 <div className="absolute md:top-22 top-35 bottom-18 left-0 right-0 overflow-auto bg-gray">
+                  {customerIsInactive && (
+                    <div className="mx-6 mt-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center justify-between gap-3">
+                      <span>
+                        <strong>Archived / Inactive Customer:</strong> This customer is{' '}
+                        {watchedCustomerForBanner?.gdprAnonymised
+                          ? 'GDPR anonymised'
+                          : watchedCustomerForBanner?.isDeleted
+                          ? 'deleted'
+                          : watchedCustomerForBanner?.status || 'Inactive'}
+                        . Valuations cannot be started or continued for inactive customers.
+                      </span>
+                    </div>
+                  )}
                   {activeStep === 0 && (
                     <CustomerForm
                       type="customer"
+                      preserveLoadAddress={Boolean(OpenId && OpenType !== 'customer')}
                       customerid={
                         OpenType === 'customer'
                           ? OpenId
@@ -967,10 +1031,6 @@ const ValuationPage: React.FC = () => {
                       variant="contained"
                       color="primary"
                       type="button"
-                      disabled={
-                        activeStep === 6 &&
-                        !selectedRoom.every((room: any) => room.finished)
-                      }
                       size="large"
                       onClick={
                         activeStep === steps.length - 1

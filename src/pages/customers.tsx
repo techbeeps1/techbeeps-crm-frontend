@@ -13,6 +13,7 @@ const Customers = () => {
   const [limit, setLimit] = useState(50);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
   const [sortConfig, setSortConfig] = useState({ key: 'customerIndex', direction: 'desc' });
   const [totalCustomers, setTotalCustomers] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -38,6 +39,9 @@ const Customers = () => {
       if (debouncedSearch.trim()) {
         params.set('search', debouncedSearch.trim());
       }
+      if (statusFilter && statusFilter !== 'All') {
+        params.set('status', statusFilter);
+      }
       const response = await axios.get(
         `${apiPath}/customer/customerList?${params.toString()}`,
         { headers }
@@ -59,7 +63,7 @@ const Customers = () => {
 
   useEffect(() => {
     fetchCustomers();
-  }, [page, limit, debouncedSearch, sortConfig]);
+  }, [page, limit, debouncedSearch, statusFilter, sortConfig]);
 
   useEffect(() => {
     const handleReconnected = () => {
@@ -69,7 +73,7 @@ const Customers = () => {
     return () => {
       window.removeEventListener('app:network-reconnected', handleReconnected);
     };
-  }, [page, limit, debouncedSearch, sortConfig]);
+  }, [page, limit, debouncedSearch, statusFilter, sortConfig]);
 
   if (loading && (!customersList || customersList.length === 0)) {
     return <Loader />;
@@ -105,6 +109,11 @@ const Customers = () => {
           },
           onSearchChange: (nextSearch: string) => {
             setSearch(nextSearch);
+            setPage(1);
+          },
+          statusFilter,
+          onStatusFilterChange: (nextStatus: string) => {
+            setStatusFilter(nextStatus);
             setPage(1);
           },
           onSortChange: (nextSort: { key: string; direction: string }) => {

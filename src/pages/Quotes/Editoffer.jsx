@@ -16,6 +16,7 @@ import SearchableClientSelect from '../../components/SearchableClientSelect';
 import { useCurrency } from '../../utils/currencyUtil';
 import { formatLabel } from '../../utils/labelUtil';
 import { getStandardTaxOptions, resolveTaxRate } from '../../utils/taxCatalog';
+import { getDefaultVatBasis } from '../../utils/availableSettingsCache';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
 
 const Editoffer = ({ display, offer, onclose }) => {
@@ -200,7 +201,7 @@ const Editoffer = ({ display, offer, onclose }) => {
       setSupersededByQuote(invoiceData?.supersededBy);
       setValue('discount', invoiceData?.discount);
       setValue('discount_description', invoiceData?.discount_description);
-      setVatSelected(invoiceData?.vat || 'exclusive');
+      setVatSelected(invoiceData?.vat || (await getDefaultVatBasis()));
       setValue('ignoreRules', invoiceData?.ignoreRules);
       if (invoiceData?.expire_date) {
         setValue(
@@ -941,7 +942,7 @@ const Editoffer = ({ display, offer, onclose }) => {
 
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>Subtotal:</span>
+                <span>Subtotal ({isInclusive ? 'Incl. VAT' : 'Excl. VAT'}):</span>
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {formatCurrency(subtotal)}
                 </span>
@@ -963,7 +964,7 @@ const Editoffer = ({ display, offer, onclose }) => {
 
               <div className="pt-2 border-t border-slate-200 dark:border-strokedark flex justify-between items-center">
                 <span className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Grand Total {isInclusive ? '(Incl. VAT)' : ''}:
+                  Grand Total (Incl. VAT):
                 </span>
                 <span className="text-2xl font-black text-primary dark:text-blue-400">
                   {formatCurrency(total)}

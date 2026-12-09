@@ -6,10 +6,14 @@ import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber, normalizePhoneNumber, validatePersonName } from '../../utils/phoneUtil';
+import { validateDutchPostcode, formatDutchPostcode } from '../../utils/dutchAddressLookup';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
 
 const EMPTY_LEAD_VALUES = {
   typeOfCustomer: '',
+  companyName: '',
+  kvkNumber: '',
+  vatNumber: '',
   firstName: '',
   lastName: '',
   email: '',
@@ -46,7 +50,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
   const checkIsDirty = () => {
     if (isDirty) return true;
     const vals = watch();
-    if (vals.firstName || vals.lastName || vals.email || vals.contact || vals.postcode || vals.city || vals.typeOfCustomer || vals.gender) {
+    if (vals.firstName || vals.lastName || vals.email || vals.contact || vals.postcode || vals.city || vals.typeOfCustomer || vals.gender || vals.companyName || vals.kvkNumber || vals.vatNumber) {
       return true;
     }
     return false;
@@ -118,13 +122,13 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
     }
     e.contact = normalizePhoneNumber(e.contact);
 
-    if (!e?.postcode || e?.postcode?.trim() === '') {
-      notifyError('Postcode is required');
-      return;
-    } else if (e?.postcode?.trim().length < 3 || e?.postcode?.trim().length > 12) {
-      notifyError('Postcode must be between 3 and 12 characters');
+    const postcodeCheck = validateDutchPostcode(e?.postcode);
+    if (postcodeCheck !== true) {
+      setError('postcode', { type: 'manual', message: postcodeCheck });
+      notifyError(postcodeCheck);
       return;
     }
+    e.postcode = formatDutchPostcode(e.postcode);
 
     if (!e?.city || e?.city?.trim() === '') {
       notifyError('City is required');
@@ -286,6 +290,59 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
               )}
             </div>
 
+            {(watch('typeOfCustomer') === 'Commercial' || watch('typeOfCustomer') === 'Commerical') && (
+              <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                    Company Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Acme Logistics B.V."
+                    {...register('companyName', {
+                      validate: (v) => {
+                        const t = watch('typeOfCustomer');
+                        if ((t === 'Commercial' || t === 'Commerical') && (!v || !String(v).trim())) {
+                          return 'Company Name is required for Commercial leads';
+                        }
+                        return true;
+                      },
+                    })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                  />
+                  {errors.companyName && (
+                    <span className="text-xs text-rose-500 font-medium mt-1 block">
+                      {errors.companyName.message}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                      KvK Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 12345678"
+                      {...register('kvkNumber')}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                      VAT Number (BTW)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. NL123456789B01"
+                      {...register('vatNumber')}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* First Name & Last Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -436,7 +493,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                 <input
                   type="text"
                   placeholder="e.g. 1012 AB"
-                  {...register('postcode', { required: 'Postal Code is required' })}
+                  {...register('postcode', { validate: validateDutchPostcode })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {(errors.postcode || errors[type]?.postcode) && (

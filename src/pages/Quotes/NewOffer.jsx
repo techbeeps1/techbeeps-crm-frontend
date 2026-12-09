@@ -16,6 +16,7 @@ import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 import { formatLabel } from '../../utils/labelUtil';
 import { getStandardTaxOptions, resolveTaxRate } from '../../utils/taxCatalog';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
+import { getDefaultVatBasis } from '../../utils/availableSettingsCache';
 
 const NewOffer = ({ display, job, onclose }) => {
   const { id } = useContext(UserContext);
@@ -28,6 +29,17 @@ const NewOffer = ({ display, job, onclose }) => {
   const [packageLoading, setPackageLoading] = useState(false);
   const [templateList, setTemplate] = useState([]);
   const [vatSelected, setVatSelected] = useState('exclusive');
+  const [vatTouched, setVatTouched] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    getDefaultVatBasis().then((basis) => {
+      if (mounted && !vatTouched) {
+        setVatSelected(basis);
+      }
+    });
+    return () => { mounted = false; };
+  }, []);
   const [salesgroup, setSales] = useState([]);
   const [inputField, setInputFields] = useState([]);
   const [customer, setcustomer] = useState([]);
@@ -35,6 +47,7 @@ const NewOffer = ({ display, job, onclose }) => {
   const [sendEmail, setSendEmail] = useState(true);
 
   const handleVatSelect = (type) => {
+    setVatTouched(true);
     setVatSelected(type);
   };
 
@@ -805,7 +818,7 @@ const NewOffer = ({ display, job, onclose }) => {
 
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>Subtotal:</span>
+                <span>Subtotal ({isInclusive ? 'Incl. VAT' : 'Excl. VAT'}):</span>
                 <span className="font-semibold text-slate-900 dark:text-white">
                   {formatCurrency(subtotal)}
                 </span>
@@ -827,7 +840,7 @@ const NewOffer = ({ display, job, onclose }) => {
 
               <div className="pt-2 border-t border-slate-200 dark:border-strokedark flex justify-between items-center">
                 <span className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Grand Total {isInclusive ? '(Incl. VAT)' : ''}:
+                  Grand Total (Incl. VAT):
                 </span>
                 <span className="text-2xl font-black text-primary dark:text-blue-400">
                   {formatCurrency(total)}

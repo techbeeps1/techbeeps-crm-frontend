@@ -37,3 +37,13 @@ export function invalidateAvailableSettingsCache(): void {
   cachedSettingsResponse = null;
   inflightSettingsPromise = null;
 }
+
+export async function getDefaultVatBasis(): Promise<'inclusive' | 'exclusive'> {
+  try {
+    const res = await getAvailableSettings();
+    const basis = res?.data?.defaultVatBasis;
+    return basis === 'inclusive' ? 'inclusive' : 'exclusive';
+  } catch {
+    return 'exclusive';
+  }
+}

@@ -50,6 +50,8 @@ import TaskPage from '../Taskcomponent/TaskPage';
 import JobOfferRooms from './jobDetailmodules/JobOfferRooms';
 import JobExecutionTab from './jobDetailmodules/JobExecutionTab';
 import { formatCurrency } from '../../utils/currencyUtil';
+import { confirmAction } from '../../components/common/ConfirmDialogHost';
+import AccessibleDialog from '../../components/common/AccessibleDialog';
 import { formatLabel } from '../../utils/labelUtil';
 import { sanitizeSvg } from '../../utils/sanitizeUtil';
 
@@ -307,6 +309,21 @@ const Jobslider: React.FC<JobsliderProps> = ({
   }, [job?.services, job?.relocation, allServices]);
 
   const { role, userData, isAdmin, hasAccess }: any = useContext(UserContext) || {};
+  const openJobInvoices = useMemo(() => {
+    const list = Array.isArray(job?.invoice) ? job.invoice : [];
+    return list
+      .filter((inv: any) => inv && !inv.isDeleted && !['draft', 'cancelled', 'void'].includes(String(inv.Status || '').toLowerCase()))
+      .map((inv: any) => {
+        const total = Number(inv.total) || 0;
+        const paid = Number(inv.paid) || 0;
+        const credited = Number(inv.credited) || 0;
+        const bal = (inv.balanceDue !== undefined && !isNaN(Number(inv.balanceDue)))
+          ? Math.max(0, Number(inv.balanceDue))
+          : Math.max(0, Number((total - paid - credited).toFixed(2)));
+        return { ...inv, balanceDue: bal };
+      })
+      .filter((inv: any) => inv.balanceDue > 0.005);
+  }, [job?.invoice]);
   const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
   const canViewCommercialPrices =
     isUserAdmin ||
@@ -372,6 +389,20 @@ const Jobslider: React.FC<JobsliderProps> = ({
         if (job) job.status = selectedStatus;
         toast.success(`Job status updated to ${selectedStatus}`);
         setIsReasonDialogOpen(false);
+        const openInvoicesAfterCancel = response.data?.openInvoices || openJobInvoices;
+        if (selectedStatus.toUpperCase() === 'CANCELLED' && openInvoicesAfterCancel.length > 0) {
+          const firstInv = openInvoicesAfterCancel[0];
+          const wantsCredit = await confirmAction({
+            title: 'Open Invoice on Cancelled Job',
+            message: `This cancelled job has ${openInvoicesAfterCancel.length} open invoice(s) (e.g. #${firstInv.index || firstInv._id} with balance ${formatCurrency(firstInv.balanceDue || 0)}). Open the invoice now to issue a Credit Note?`,
+            confirmText: 'Open Invoice / Credit Note',
+            cancelText: 'Close',
+          });
+          if (wantsCredit && firstInv?._id) {
+            navigate(`/invoice-detail/${firstInv._id}`);
+            return;
+          }
+        }
         if (typeof handler === 'function') {
           handler();
         }
@@ -1640,56 +1671,83 @@ const Jobslider: React.FC<JobsliderProps> = ({
       )}
 
       {/* State Machine Transition Reason Dialog */}
-      <Dialog
+      <AccessibleDialog
         open={isReasonDialogOpen}
         onClose={() => {
           setIsReasonDialogOpen(false);
           setSelectedStatus(currentStatus);
         }}
-        maxWidth="xs"
-        fullWidth
+        title={reasonDialogType === 'CANCEL' ? 'Job Cancellation Reason' : 'Reopen Job Reason'}
+        description={
+          reasonDialogType === 'CANCEL'
+            ? 'A documented cancellation reason (at least 5 characters) is required to cancel this job.'
+            : 'An auditable reason (at least 5 characters) is required to reopen this job.'
+        }
+        maxWidthClass="max-w-md"
       >
-        <DialogTitle className="text-base font-bold text-slate-800 dark:text-white pb-2">
-          {reasonDialogType === 'CANCEL' ? 'Job Cancellation Reason' : 'Reopen Job Reason'}
-        </DialogTitle>
-        <DialogContent className="space-y-3">
-          <p className="text-xs text-slate-500">
-            {reasonDialogType === 'CANCEL'
-              ? 'A documented cancellation reason (at least 5 characters) is required to cancel this job.'
-              : 'An auditable reason (at least 5 characters) is required to reopen this job.'}
-          </p>
-          <TextField
-            fullWidth
-            size="small"
-            multiline
-            rows={3}
-            placeholder="Document reason for audit log..."
-            value={statusReason}
-            onChange={(e) => setStatusReason(e.target.value)}
-            variant="outlined"
-          />
-        </DialogContent>
-        <DialogActions className="p-4 pt-0">
-          <button
-            type="button"
-            onClick={() => {
-              setIsReasonDialogOpen(false);
-              setSelectedStatus(currentStatus);
-            }}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={statusReason.trim().length < 5 || isUpdatingStatus}
-            onClick={() => executeStatusTransition(statusReason)}
-            className="px-4 py-1.5 rounded-lg text-xs font-bold bg-primary text-white disabled:opacity-50 hover:bg-primary/90 transition cursor-pointer"
-          >
-            {isUpdatingStatus ? 'Transitioning...' : 'Confirm Transition'}
-          </button>
-        </DialogActions>
-      </Dialog>
+        <div className="space-y-4">
+          {reasonDialogType === 'CANCEL' && openJobInvoices.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-900 dark:text-amber-200 text-xs space-y-1">
+              <div className="font-bold">
+                Warning: {openJobInvoices.length} open invoice(s) linked to this job!
+              </div>
+              <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                {openJobInvoices.map((inv: any) => `#${inv.index || inv._id} (${formatCurrency(inv.balanceDue)})`).join(', ')}. Cancelling will prompt you to issue a Credit Note.
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="job-transition-reason"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Reason <span className="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="job-transition-reason"
+              rows={3}
+              placeholder="Document reason for audit log..."
+              value={statusReason}
+              onChange={(e) => setStatusReason(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-meta-4 px-3.5 py-2.5 text-sm text-slate-800 dark:text-white placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 resize-y"
+            />
+            <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+              <span>Minimum 5 characters</span>
+              <span>{statusReason.trim().length} / 5+ chars</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-strokedark">
+            <button
+              type="button"
+              onClick={() => {
+                setIsReasonDialogOpen(false);
+                setSelectedStatus(currentStatus);
+              }}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={statusReason.trim().length < 5 || isUpdatingStatus}
+              onClick={() => executeStatusTransition(statusReason)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer ${
+                reasonDialogType === 'CANCEL'
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-primary hover:bg-primary/90'
+              }`}
+            >
+              {isUpdatingStatus
+                ? 'Transitioning...'
+                : reasonDialogType === 'CANCEL'
+                ? 'Confirm Cancellation'
+                : 'Confirm Transition'}
+            </button>
+          </div>
+        </div>
+      </AccessibleDialog>
     </div>
   );
 };
