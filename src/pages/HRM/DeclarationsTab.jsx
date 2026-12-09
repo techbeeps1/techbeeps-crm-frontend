@@ -132,8 +132,21 @@ const getStatusBadge = (status = '') => {
 
 const DeclarationsTab = () => {
   const { symbol: currencySymbol } = useCurrency();
-  const { userData, isAdmin, role } = useContext(UserContext) || {};
+  const { userData, isAdmin, role, id: contextUserId } = useContext(UserContext) || {};
+  const currentUserId = contextUserId || userData?._id || localStorage.getItem('userId') || '';
   const isManager = isAdmin || role === 'Admin' || userData?.role === 'Admin';
+  const RECEIPT_THRESHOLD = 25;
+
+  const isOwnDeclaration = (decl) => {
+    if (!currentUserId || !decl) return false;
+    const empId = decl.employeeId?._id || decl.employeeId || '';
+    const subId = decl.submittedBy?._id || decl.submittedBy || '';
+    return String(empId) === String(currentUserId) || (subId && String(subId) === String(currentUserId));
+  };
+
+  const hasDeclarationReceipt = (decl) =>
+    Boolean(decl?.receiptUrl && String(decl.receiptUrl).trim()) ||
+    (Array.isArray(decl?.items) && decl.items.some((it) => it?.receiptUrl));
 
   const [declarations, setDeclarations] = useState([]);
   const [summary, setSummary] = useState({
@@ -280,6 +293,14 @@ const DeclarationsTab = () => {
 
   // Open Status Action Dialog
   const openActionModal = (decl, targetStatus = null) => {
+    if ((targetStatus === 'Approved' || targetStatus === 'Paid') && isOwnDeclaration(decl)) {
+      toast.error('Four-eyes rule: You cannot approve or pay your own expense declaration.');
+      return;
+    }
+    if (targetStatus === 'Approved' && Number(decl?.amount || 0) > RECEIPT_THRESHOLD && !hasDeclarationReceipt(decl)) {
+      toast.error(`A receipt is required before approving claims above €${RECEIPT_THRESHOLD}.`);
+      return;
+    }
     setTargetDeclaration(decl);
     setActionType(targetStatus || decl.status || 'Pending');
     setActionComment(decl.reviewerComment || '');
@@ -882,16 +903,31 @@ const DeclarationsTab = () => {
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           {/* Quick Approve (If Pending) */}
-                          {decl.status === 'Pending' && (
-                            <button
-                              type="button"
-                              onClick={() => openActionModal(decl, 'Approved')}
-                              className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 transition-colors cursor-pointer"
-                              title="Approve Claim"
-                            >
-                              <FiCheck className="text-sm" />
-                            </button>
-                          )}
+                          {decl.status === 'Pending' && (() => {
+                            const ownClaim = isOwnDeclaration(decl);
+                            const missingReceipt = Number(decl?.amount || 0) > RECEIPT_THRESHOLD && !hasDeclarationReceipt(decl);
+                            const approveDisabled = ownClaim || missingReceipt;
+                            const approveTitle = ownClaim
+                              ? 'Four-eyes rule: You cannot approve your own claim'
+                              : missingReceipt
+                              ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                              : 'Approve Claim';
+                            return (
+                              <button
+                                type="button"
+                                disabled={approveDisabled}
+                                onClick={() => openActionModal(decl, 'Approved')}
+                                className={`p-1.5 rounded-lg transition-colors ${
+                                  approveDisabled
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 cursor-pointer'
+                                }`}
+                                title={approveTitle}
+                              >
+                                <FiCheck className="text-sm" />
+                              </button>
+                            );
+                          })()}
 
                           {/* Quick Reject (If Pending) */}
                           {decl.status === 'Pending' && (
@@ -906,16 +942,28 @@ const DeclarationsTab = () => {
                           )}
 
                           {/* Mark as Paid (If Approved) */}
-                          {decl.status === 'Approved' && (
-                            <button
-                              type="button"
-                              onClick={() => openActionModal(decl, 'Paid')}
-                              className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 dark:text-blue-300 transition-colors cursor-pointer"
-                              title="Mark as Reimbursed / Paid"
-                            >
-                              <FiCreditCard className="text-sm" />
-                            </button>
-                          )}
+                          {decl.status === 'Approved' && (() => {
+                            const ownClaim = isOwnDeclaration(decl);
+                            return (
+                              <button
+                                type="button"
+                                disabled={ownClaim}
+                                onClick={() => openActionModal(decl, 'Paid')}
+                                className={`p-1.5 rounded-lg transition-colors ${
+                                  ownClaim
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                    : 'bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 dark:text-blue-300 cursor-pointer'
+                                }`}
+                                title={
+                                  ownClaim
+                                    ? 'Four-eyes rule: You cannot mark your own claim as paid'
+                                    : 'Mark as Reimbursed / Paid'
+                                }
+                              >
+                                <FiCreditCard className="text-sm" />
+                              </button>
+                            );
+                          })()}
 
                           {/* Edit / Inspect */}
                           <button
@@ -938,15 +986,29 @@ const DeclarationsTab = () => {
                             )}
                           </button>
 
-                          {/* Delete */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDeclaration(decl._id)}
-                            className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                            title="Delete Declaration"
-                          >
-                            <FiTrash2 className="text-xs" />
-                          </button>
+                          {/* Delete (Locked once Approved or Paid) */}
+                          {(() => {
+                            const deleteLocked = decl.status === 'Approved' || decl.status === 'Paid';
+                            return (
+                              <button
+                                type="button"
+                                disabled={deleteLocked}
+                                onClick={() => !deleteLocked && handleDeleteDeclaration(decl._id)}
+                                className={`p-1.5 rounded-lg transition-colors ${
+                                  deleteLocked
+                                    ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                    : 'hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 cursor-pointer'
+                                }`}
+                                title={
+                                  deleteLocked
+                                    ? `Locked: ${decl.status} declarations cannot be deleted`
+                                    : 'Delete Declaration'
+                                }
+                              >
+                                <FiTrash2 className="text-xs" />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </td>
                     </tr>

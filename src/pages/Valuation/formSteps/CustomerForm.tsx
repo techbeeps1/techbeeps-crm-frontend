@@ -212,24 +212,24 @@ const CustomerForm: React.FC<any> = ({ type, customerid, preserveLoadAddress = f
     <div className="p-10 w-full">
       {/* Customer Type Selection */}
       {!customerMode && (
-        <div className="bg-white rounded-[30px] shadow-lg p-8 lg:min-h-[400px] ">
-          <h2 className="text-2xl font-semibold mb-5 text-center">
+        <div className="bg-white rounded-[24px] sm:rounded-[30px] shadow-lg p-4 sm:p-8 lg:min-h-[400px] ">
+          <h2 className="text-xl sm:text-2xl font-semibold mb-4 sm:mb-5 text-center">
             Select Customer Type
           </h2>
 
-          <div className="grid md:grid-cols-2 gap-6 mt-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mt-5 sm:mt-10">
             <div
               onClick={() => {
                 handleCustomerSelect('');
                 setCustomerMode('new');
               }}
-              className="group cursor-pointer bg-gradient-to-br from-sky-50 to-white rounded-[28px] p-8  hover:shadow-2xl transition duration-300 hover:-translate-y-1"
+              className="group cursor-pointer bg-gradient-to-br from-sky-50 to-white rounded-[20px] sm:rounded-[28px] p-5 sm:p-8 hover:shadow-2xl transition duration-300 hover:-translate-y-1"
             >
               <div className="w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center mx-auto shadow-lg">
                 <PersonAddAlt1Icon style={{ fontSize: 34 }} />
               </div>
 
-              <h3 className="text-2xl font-bold text-center mt-5">
+              <h3 className="text-lg sm:text-2xl font-bold text-center mt-4 sm:mt-5">
                 New Customer
               </h3>
             </div>
@@ -239,13 +239,13 @@ const CustomerForm: React.FC<any> = ({ type, customerid, preserveLoadAddress = f
                 handleCustomerSelect('');
                 setCustomerMode('existing');
               }}
-              className="group cursor-pointer bg-gradient-to-br from-green-50 to-white rounded-[28px] p-8 border border-green-100 hover:shadow-2xl transition duration-300 hover:-translate-y-1"
+              className="group cursor-pointer bg-gradient-to-br from-green-50 to-white rounded-[20px] sm:rounded-[28px] p-5 sm:p-8 border border-green-100 hover:shadow-2xl transition duration-300 hover:-translate-y-1"
             >
-              <div className="w-16 h-16 rounded-2xl bg-green-600 text-white flex items-center justify-center mx-auto shadow-lg">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-green-600 text-white flex items-center justify-center mx-auto shadow-lg">
                 <ManageAccountsIcon style={{ fontSize: 34 }} />
               </div>
 
-              <h3 className="text-2xl font-bold text-center mt-5">
+              <h3 className="text-lg sm:text-2xl font-bold text-center mt-4 sm:mt-5">
                 Existing Customer
               </h3>
             </div>

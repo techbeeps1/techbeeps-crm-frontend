@@ -297,8 +297,9 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
 
     if (!task) return null;
 
-    const customerFullName = task.customer 
-        ? `${task.customer.salutation || ''} ${task.customer.firstName || ''} ${task.customer.lastName || ''}`.trim()
+    const effectiveCustomer = task?.customer || (typeof task?.job?.customer === 'object' ? task.job.customer : null);
+    const customerFullName = effectiveCustomer 
+        ? (`${effectiveCustomer.salutation || ''} ${effectiveCustomer.firstName || ''} ${effectiveCustomer.lastName || ''}`.trim() || effectiveCustomer.companyName || 'N/A')
         : 'N/A';
 
     return (
@@ -312,7 +313,7 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
                         <span className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600">
                             <Flag fontSize="small" />
                         </span>
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white capitalize">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                             {task?.summary || 'Task Details'}
                         </h3>
                     </div>
@@ -645,7 +646,7 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
             </div>
 
             {/* Customer Information Card */}
-            {task?.customer && (
+            {effectiveCustomer && (
                 <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark p-4 sm:p-5 space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
@@ -653,7 +654,7 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
                             <h4 className="font-bold text-slate-900 dark:text-white text-sm">Customer Information</h4>
                         </div>
                         <button
-                            onClick={() => navigate(`/customers/${task.customer._id}`)}
+                            onClick={() => navigate(`/customers/${effectiveCustomer._id}`)}
                             className="inline-flex items-center gap-1 text-primary font-bold hover:underline text-xs"
                         >
                             <span>Profile</span>
@@ -669,23 +670,23 @@ const TaskSlider = ({ task, roles, onClose, Ondelete, handler }) => {
                             </div>
                             <div className="flex justify-between items-start gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-slate-400 shrink-0">Email</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 break-all text-right">{task.customer.email || 'N/A'}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 break-all text-right">{effectiveCustomer.email || 'N/A'}</span>
                             </div>
                             <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-slate-400">Phone</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200">{task.customer.contact || task.customer.mobile || 'N/A'}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">{effectiveCustomer.contact || effectiveCustomer.mobile || 'N/A'}</span>
                             </div>
                             <div className="flex justify-between py-1">
                                 <span className="text-slate-400">Type</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{task.customer.typeOfCustomer || 'Individual'}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{effectiveCustomer.typeOfCustomer || 'Individual'}</span>
                             </div>
                         </div>
 
                         {/* Addresses */}
-                        {task.customer.address && task.customer.address.length > 0 && (
+                        {effectiveCustomer.address && effectiveCustomer.address.length > 0 && (
                             <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl space-y-2">
                                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Service Address</span>
-                                {task.customer.address.map((addr, idx) => (
+                                {effectiveCustomer.address.map((addr, idx) => (
                                     <div key={idx} className="space-y-1">
                                         <p className="font-semibold text-slate-700 dark:text-slate-300">
                                             {addr.floor ? `${addr.floor} Floor, ` : ''}{addr.houseNumber || ''} {addr.addition || ''} {addr.street}, {addr.city} {addr.country}

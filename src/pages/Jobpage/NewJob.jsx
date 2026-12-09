@@ -29,6 +29,12 @@ import Loader from '../../common/Loader';
 import { formatLabel } from '../../utils/labelUtil';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
 import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
+import {
+  DEFAULT_COUNTRIES,
+  DEFAULT_PROPERTY_TYPES,
+  getEffectiveCountries,
+  getEffectivePropertyTypes,
+} from '../../utils/referenceData';
 
 const NewJob = ({ handler }) => {
   const [open, setOpen] = useState(false);
@@ -82,6 +88,7 @@ const NewJob = ({ handler }) => {
         hasElevator: false,
       },
       knownAddress: true,
+      date: new Date().toISOString().split('T')[0],
       priceAgreement: 'onhourly_basis',
       package: '',
     },
@@ -89,7 +96,8 @@ const NewJob = ({ handler }) => {
 
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerList, setCustomerList] = useState([]);
-  const [countries, setCountries] = useState(['Netherlands', 'Germany', 'Belgium', 'France', 'India', 'United Kingdom', 'United States']);
+  const [countries, setCountries] = useState(DEFAULT_COUNTRIES);
+  const [propertyTypes, setPropertyTypes] = useState(DEFAULT_PROPERTY_TYPES);
   const [packageList, setPackageList] = useState([]);
   const [servicesList, setServicesList] = useState([]);
   const [selectedServices, setSelectedServices] = useState([]);
@@ -100,21 +108,9 @@ const NewJob = ({ handler }) => {
   const selectedPriceAgreement = watch('priceAgreement');
   const isKnownAddress = watch('knownAddress');
 
-  const propertyTypes = [
-    'Apartment',
-    'House',
-    'Villa',
-    'Studio',
-    'Office',
-    'Warehouse',
-    'Commercial Space',
-    'Penthouses',
-    'Other',
-  ];
-
   const steps = [
     { id: 0, title: 'Customer', icon: PersonIcon, desc: 'Client information' },
-    { id: 1, title: 'Locations', icon: LocationOnIcon, desc: 'Pickup & dropoff' },
+    { id: 1, title: 'Locations & Date', icon: LocationOnIcon, desc: 'Move date, pickup & dropoff' },
     { id: 2, title: 'Services', icon: MiscellaneousServicesIcon, desc: 'Select services' },
     { id: 3, title: 'Package & Rates', icon: Inventory2Icon, desc: 'Pricing & package' },
   ];
@@ -170,15 +166,20 @@ const NewJob = ({ handler }) => {
         setCustomerList(custRes.data.customers);
       }
 
-      // 2. Fetch Countries
+      // 2. Fetch Countries & Property Types from Settings
       try {
-        const countryRes = await axios.get(`${apiPath}/api/sale_group?type=country`);
-        if (Array.isArray(countryRes.data) && countryRes.data.length > 0) {
-          const names = countryRes.data.map((c) => c.name).filter(Boolean);
-          if (names.length > 0) setCountries(names);
+        const [countryRes, propertyRes] = await Promise.all([
+          axios.get(`${apiPath}/api/sale_group?type=country`).catch(() => null),
+          axios.get(`${apiPath}/api/sale_group?type=property`).catch(() => null),
+        ]);
+        if (countryRes?.data) {
+          setCountries(getEffectiveCountries(countryRes.data));
+        }
+        if (propertyRes?.data) {
+          setPropertyTypes(getEffectivePropertyTypes(propertyRes.data));
         }
       } catch (e) {
-        // Fallback default countries
+        // Fallback default reference data
       }
 
       // 3. Fetch Packages
@@ -235,6 +236,47 @@ const NewJob = ({ handler }) => {
 
   const selectedCustomerObj = customerList.find((c) => c._id === selectedCustomerId);
 
+  const handleSelectExistingCustomer = async (cust) => {
+    if (
+      cust?.status === 'Inactive' ||
+      cust?.status === 'Suspended' ||
+      cust?.isDeleted ||
+      cust?.gdprAnonymised
+    ) {
+      toast.error('Archived/inactive customers cannot be used to create a new job.');
+      return;
+    }
+    setValue('customer', cust._id, { shouldDirty: true });
+    try {
+      const token = localStorage.getItem('token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post(`${apiPath}/customer/customerdetial`, { id: cust._id }, { headers });
+      const fullCust = res.data?.customer;
+      const headAddress = Array.isArray(fullCust?.address)
+        ? fullCust.address.find((a) => a.addressType === 'head') || fullCust.address[0]
+        : null;
+      if (headAddress) {
+        setValue('load.postcode', headAddress.postcode || '');
+        setValue('load.houseNumber', headAddress.houseNumber || '');
+        setValue('load.addition', headAddress.addition || '');
+        setValue('load.street', headAddress.street || '');
+        setValue('load.city', headAddress.city || '');
+        setValue('load.country', headAddress.country || 'Netherlands');
+        if (headAddress.typeOfProperty) {
+          setValue('load.typeOfProperty', headAddress.typeOfProperty);
+        }
+        if (headAddress.floor !== undefined && headAddress.floor !== null) {
+          setValue('load.floor', String(headAddress.floor));
+        }
+        if (headAddress.hasElevator !== undefined) {
+          setValue('load.hasElevator', Boolean(headAddress.hasElevator));
+        }
+      }
+    } catch (err) {
+      console.warn('Could not prefill customer address in NewJob:', err);
+    }
+  };
+
   const toggleService = (serviceId) => {
     setSelectedServices((prev) =>
       prev.includes(serviceId)
@@ -267,6 +309,11 @@ const NewJob = ({ handler }) => {
         }
       }
     } else if (activeStep === 1) {
+      const moveDate = watch('date');
+      if (!moveDate || !String(moveDate).trim()) {
+        toast.error('Planned Move Date is required');
+        return;
+      }
       const load = watch('load');
       if (!load?.city?.trim()) {
         toast.error('Pickup City is required');
@@ -336,7 +383,7 @@ const NewJob = ({ handler }) => {
 
       // 2. Prepare Job Payload
       const jobPayload = {
-        date: new Date().toISOString().split('T')[0],
+        date: formData.date || new Date().toISOString().split('T')[0],
         customer: finalCustomerId,
         package: formData.package,
         priceAgree: formData.priceAgreement,
@@ -524,7 +571,7 @@ const NewJob = ({ handler }) => {
                         return (
                           <div
                             key={cust._id}
-                            onClick={() => setValue('customer', cust._id)}
+                            onClick={() => handleSelectExistingCustomer(cust)}
                             className={`p-3.5 flex items-center justify-between cursor-pointer transition ${
                               isSelected
                                 ? 'bg-blue-50/80 dark:bg-blue-900/20 border-l-4 border-primary'
@@ -652,7 +699,23 @@ const NewJob = ({ handler }) => {
 
           {/* STEP 1: LOCATIONS (LOAD & UNLOAD) */}
           {activeStep === 1 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="space-y-4">
+              <div className="bg-slate-50 dark:bg-meta-4/10 p-4 rounded-2xl border border-slate-200 dark:border-strokedark flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <label htmlFor="new-job-move-date" className="block text-xs font-bold text-slate-800 dark:text-white">
+                    Planned Move Date <span className="text-red-500">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-500">Select the scheduled moving date for this job</span>
+                </div>
+                <input
+                  id="new-job-move-date"
+                  type="date"
+                  {...register('date', { required: 'Move date is required' })}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Pickup / Origin Address */}
               <div className="bg-slate-50 dark:bg-meta-4/10 p-5 rounded-2xl border border-slate-200 dark:border-strokedark space-y-3">
                 <div className="flex items-center gap-2 text-primary font-bold text-xs border-b border-slate-200 dark:border-strokedark pb-2.5">
@@ -929,6 +992,7 @@ const NewJob = ({ handler }) => {
                   </div>
                 )}
               </div>
+            </div>
             </div>
           )}
 

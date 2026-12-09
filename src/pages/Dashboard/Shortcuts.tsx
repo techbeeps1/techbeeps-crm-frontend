@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import PersonIcon from '@mui/icons-material/Person';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import ConstructionIcon from '@mui/icons-material/Construction';
 import ArchitectureIcon from '@mui/icons-material/Architecture';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import NewCustomer from '../customerDetails/NewCustomer';
@@ -37,14 +36,6 @@ const Shortcuts: React.FC = () => {
       action: () => navigate('/jobs'),
     },
     {
-      title: 'Moving Lift Job',
-      subtitle: 'Lift equipment request',
-      icon: <ConstructionIcon style={{ fontSize: 28, color: '#ffffff' }} />,
-      bgStyle: { background: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)', color: '#ffffff' },
-      bgGlow: 'bg-amber-500/10',
-      action: () => navigate('/jobs'),
-    },
-    {
       title: 'New Offer',
       subtitle: 'Generate client quote',
       icon: <AddCircleIcon style={{ fontSize: 28, color: '#ffffff' }} />,
@@ -65,7 +56,7 @@ const Shortcuts: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {shortcutItems.map((item, index) => (
           <div
             key={index}

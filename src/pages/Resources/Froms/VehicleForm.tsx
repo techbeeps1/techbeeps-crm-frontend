@@ -361,11 +361,15 @@ const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
                                                 name="pricePerKilometer"
                                                 control={control}
                                                 defaultValue=""
-                                                rules={{ required: "Price per km is required" }}
+                                                rules={{
+                                                    required: "Price per km is required",
+                                                    min: { value: 0, message: "Price per km cannot be negative" },
+                                                }}
                                                 render={({ field }) => (
                                                     <input
                                                         {...field}
                                                         type="number"
+                                                        min={0}
                                                         step="any"
                                                         placeholder="0.00"
                                                         className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"

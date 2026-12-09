@@ -17,7 +17,11 @@ const StorageForm: React.FC<any> = ({ data, handler, warehouse }) => {
   const [loading, setLoading] = useState(false);
   const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
   const [storageLocation, setStorageLocation] = useState<any>([]);
-  const warehousefilter = warehouse?.filter((item: any) => item.condition === 'Enable');
+  const warehousefilter = (warehouse || []).filter((item: any) => {
+    const cond = String(item?.condition || 'enable').trim().toLowerCase();
+    return cond === 'enable' || cond === 'enabled' || cond === 'active';
+  });
+  const disabledWarehouseCount = (warehouse || []).length - warehousefilter.length;
   const {
     control,
     handleSubmit,
@@ -405,6 +409,15 @@ const StorageForm: React.FC<any> = ({ data, handler, warehouse }) => {
                   {errors.warehouse.message}
                 </p>
               )}
+              {warehousefilter.length === 0 ? (
+                <p className="text-amber-700 text-[11px] mt-1">
+                  No active/enabled warehouses available. Enable a warehouse in Resources → Warehouses first.
+                </p>
+              ) : disabledWarehouseCount > 0 ? (
+                <p className="text-slate-400 text-[11px] mt-1">
+                  Showing {warehousefilter.length} enabled warehouse(s) ({disabledWarehouseCount} disabled hidden).
+                </p>
+              ) : null}
 
               {selectedWh && selectedWh.totalCapacityM3 > 0 && (
                 <div className={`mt-2 p-2.5 rounded-xl text-xs border ${

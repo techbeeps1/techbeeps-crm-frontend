@@ -3,6 +3,8 @@ import { Typography, TablePagination } from '@mui/material';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
 import EmailItem from '../../components/EmailList';
+import AccessibleDialog from '../../components/common/AccessibleDialog';
+import { toast } from 'react-toastify';
 import { 
   MdSearch, 
   MdInbox, 
@@ -11,7 +13,8 @@ import {
   MdDeleteOutline, 
   MdReportGmailerrorred,
   MdMailOutline,
-  MdRefresh
+  MdRefresh,
+  MdEdit
 } from 'react-icons/md';
 
 const EmailLayout = ({ customerId, offerId }: any) => {
@@ -22,6 +25,100 @@ const EmailLayout = ({ customerId, offerId }: any) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [totalEmails, setTotalEmails] = useState(0);
   const [activeFolder, setActiveFolder] = useState('Inbox');
+
+  // Compose Email with Templates state
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [composeSubject, setComposeSubject] = useState('');
+  const [composeBody, setComposeBody] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const openComposeModal = async () => {
+    setComposeOpen(true);
+    try {
+      const token = localStorage.getItem('token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const requests: Promise<any>[] = [
+        axios.get(`${apiPath}/api/reporting`, { headers }).catch(() => null),
+      ];
+      if (customerId && !recipientEmail) {
+        requests.push(
+          axios.post(`${apiPath}/customer/customerdetial`, { id: customerId }, { headers }).catch(() => null),
+        );
+      }
+      const [tplRes, custRes] = await Promise.all(requests);
+      const rawTemplates = tplRes?.data?.reportingList || tplRes?.data?.data || tplRes?.data || [];
+      setTemplates(Array.isArray(rawTemplates) ? rawTemplates : []);
+      if (custRes?.data?.customer?.email) {
+        setRecipientEmail(custRes.data.customer.email);
+      }
+    } catch (err) {
+      console.error('Error loading compose data:', err);
+    }
+  };
+
+  const handleSelectTemplate = (tplId: string) => {
+    setSelectedTemplateId(tplId);
+    if (!tplId) return;
+    const tpl = templates.find((t: any) => String(t._id) === String(tplId));
+    if (tpl) {
+      if (tpl.subject || tpl.title || tpl.name) {
+        setComposeSubject(tpl.subject || tpl.title || tpl.name || '');
+      }
+      const rawContent = tpl.htmlContent || tpl.content || tpl.body || tpl.html || '';
+      if (rawContent) {
+        setComposeBody(rawContent);
+      }
+    }
+  };
+
+  const handleSendComposeEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipientEmail.trim()) {
+      toast.error('Recipient email address is required.');
+      return;
+    }
+    if (!composeSubject.trim()) {
+      toast.error('Email subject is required.');
+      return;
+    }
+    if (!composeBody.trim()) {
+      toast.error('Email message body is required.');
+      return;
+    }
+    setSendingEmail(true);
+    try {
+      const token = localStorage.getItem('token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const htmlBody = /<[a-z][\s\S]*>/i.test(composeBody)
+        ? composeBody
+        : `<div style="white-space: pre-wrap;">${composeBody.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
+      await axios.post(
+        `${apiPath}/email/send_email`,
+        {
+          customerId,
+          emailTemplateId: selectedTemplateId || undefined,
+          subject: composeSubject.trim(),
+          customHtml: htmlBody,
+          eventType: 'GENERAL_COMMUNICATION',
+          extraData: { email: recipientEmail.trim() },
+        },
+        { headers },
+      );
+      toast.success('Email sent successfully.');
+      setComposeOpen(false);
+      setSelectedTemplateId('');
+      setComposeSubject('');
+      setComposeBody('');
+      fetchEmails(0, rowsPerPage, searchQuery);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.response?.data?.msg || 'Failed to send email');
+    } finally {
+      setSendingEmail(false);
+    }
+  };
 
   const fetchEmails = async (page: number, rowsPerPage: number, query: string) => {
     setLoading(true);
@@ -104,6 +201,15 @@ const EmailLayout = ({ customerId, offerId }: any) => {
           <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 whitespace-nowrap">
             {totalEmails} {totalEmails === 1 ? 'Email' : 'Emails'}
           </div>
+
+          <button
+            type="button"
+            onClick={openComposeModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap cursor-pointer"
+          >
+            <MdEdit className="w-4 h-4" />
+            <span>Compose</span>
+          </button>
 
           <button
             onClick={() => fetchEmails(page, rowsPerPage, searchQuery)}
@@ -211,6 +317,109 @@ const EmailLayout = ({ customerId, offerId }: any) => {
           </div>
         </div>
       </div>
+
+      {/* Compose Email Modal */}
+      <AccessibleDialog
+        open={composeOpen}
+        onClose={() => !sendingEmail && setComposeOpen(false)}
+        title="Compose Email"
+        description="Send an email directly to this customer using a template or custom message."
+        maxWidthClass="max-w-xl"
+      >
+        <form onSubmit={handleSendComposeEmail} className="space-y-4">
+          <div>
+            <label
+              htmlFor="compose-email-to"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Recipient Email <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="compose-email-to"
+              type="email"
+              value={recipientEmail}
+              onChange={(e) => setRecipientEmail(e.target.value)}
+              placeholder="customer@example.com"
+              className="w-full rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-meta-4 px-3.5 py-2 text-sm text-slate-800 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="compose-email-template"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Email Template (Optional)
+            </label>
+            <select
+              id="compose-email-template"
+              value={selectedTemplateId}
+              onChange={(e) => handleSelectTemplate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-meta-4 px-3.5 py-2 text-sm text-slate-800 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+            >
+              <option value="">-- Custom Message (No Template) --</option>
+              {templates.map((tpl: any) => (
+                <option key={tpl._id} value={tpl._id}>
+                  {tpl.name || tpl.title || tpl.subject || 'Untitled Template'}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="compose-email-subject"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Subject <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="compose-email-subject"
+              type="text"
+              value={composeSubject}
+              onChange={(e) => setComposeSubject(e.target.value)}
+              placeholder="Enter email subject..."
+              className="w-full rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-meta-4 px-3.5 py-2 text-sm text-slate-800 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="compose-email-body"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Message <span className="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="compose-email-body"
+              rows={6}
+              value={composeBody}
+              onChange={(e) => setComposeBody(e.target.value)}
+              placeholder="Write your message or select a template above..."
+              className="w-full rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-meta-4 px-3.5 py-2.5 text-sm text-slate-800 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 resize-y"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-strokedark">
+            <button
+              type="button"
+              disabled={sendingEmail}
+              onClick={() => setComposeOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={sendingEmail}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-sm disabled:opacity-50 transition cursor-pointer"
+            >
+              <MdSend className="w-4 h-4" />
+              <span>{sendingEmail ? 'Sending...' : 'Send Email'}</span>
+            </button>
+          </div>
+        </form>
+      </AccessibleDialog>
     </div>
   );
 };

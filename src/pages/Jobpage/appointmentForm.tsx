@@ -201,6 +201,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [activeStep, setActiveStep] = useState<number>(1);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [plannedStartTime, setPlannedStartTime] = useState<string>('');
+  const [plannedEndTime, setPlannedEndTime] = useState<string>('');
   const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>([]);
   const [employeeAssignments, setEmployeeAssignments] = useState<
     EmployeeAssignment[]
@@ -385,6 +387,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
     setPlanningType('Move');
     setNotes('');
     setSelectedDate(null);
+    setPlannedStartTime('');
+    setPlannedEndTime('');
     setSelectedRoles([]);
     setEditingAppointmentId(null);
     setSendCustomerEmail(false);
@@ -584,6 +588,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
           : null,
       );
       setActiveStep(1);
+      setPlannedStartTime(formatFriendlyTime(appointmentToEdit.startTime) || '');
+      setPlannedEndTime(formatFriendlyTime(appointmentToEdit.endTime) || '');
 
       const assignedEmployees = (appointmentToEdit.assignedEmployees || []).map(
         (employee: any) => {
@@ -666,8 +672,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
           employeeId: employee.value,
           employeeName: employee.label,
           workType: isDriver ? 'Driver' : 'Other',
-          startTime: '',
-          endTime: '',
+          startTime: plannedStartTime || '',
+          endTime: plannedEndTime || '',
           vehicle: isDriver ? selectedVehicleId : '',
           needsVehicle: isDriver,
         };
@@ -983,8 +989,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
       .sort((a, b) => a.localeCompare(b));
 
     return {
-      startTime: validStarts[0] || '',
-      endTime: validEnds[validEnds.length - 1] || '',
+      startTime: validStarts[0] || plannedStartTime || '',
+      endTime: validEnds[validEnds.length - 1] || plannedEndTime || '',
     };
   };
 
@@ -1044,7 +1050,7 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
       const { startTime, endTime } = getDerivedTimeRange();
       if (!startTime || !endTime || startTime >= endTime) {
         notifyError(
-          'Please provide a valid time range across all selected employees',
+          'Please set a Planned Start Time and End Time (in Step 1) or assign valid employee times.',
         );
         return false;
       }
@@ -1368,6 +1374,14 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
       }
       if (!departureLocation.trim()) {
         notifyError('Please enter a departure location before continuing');
+        return;
+      }
+      if ((plannedStartTime && !plannedEndTime) || (!plannedStartTime && plannedEndTime)) {
+        notifyError('Please select both Planned Start Time and Planned End Time, or leave both blank');
+        return;
+      }
+      if (plannedStartTime && plannedEndTime && plannedStartTime >= plannedEndTime) {
+        notifyError('Planned End Time must be after Planned Start Time');
         return;
       }
     }
@@ -1698,6 +1712,53 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
                                 ))}
                               </Select>
                             </FormControl>
+
+                            {/* Planned Time Window (can be set before staffing) */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <FormControl fullWidth size="small">
+                                <InputLabel>Planned Start Time</InputLabel>
+                                <Select
+                                  value={plannedStartTime}
+                                  label="Planned Start Time"
+                                  onChange={(e) => {
+                                    const nextStart = e.target.value;
+                                    setPlannedStartTime(nextStart);
+                                    if (plannedEndTime && nextStart && plannedEndTime <= nextStart) {
+                                      setPlannedEndTime('');
+                                    }
+                                  }}
+                                >
+                                  <MenuItem value="">
+                                    <em>Not set</em>
+                                  </MenuItem>
+                                  {timeOptions.map((time) => (
+                                    <MenuItem key={`plan-start-${time}`} value={time}>
+                                      {time}
+                                    </MenuItem>
+                                  ))}
+                                </Select>
+                              </FormControl>
+
+                              <FormControl fullWidth size="small">
+                                <InputLabel>Planned End Time</InputLabel>
+                                <Select
+                                  value={plannedEndTime}
+                                  label="Planned End Time"
+                                  onChange={(e) => setPlannedEndTime(e.target.value)}
+                                >
+                                  <MenuItem value="">
+                                    <em>Not set</em>
+                                  </MenuItem>
+                                  {timeOptions
+                                    .filter((time) => !plannedStartTime || time > plannedStartTime)
+                                    .map((time) => (
+                                      <MenuItem key={`plan-end-${time}`} value={time}>
+                                        {time}
+                                      </MenuItem>
+                                    ))}
+                                </Select>
+                              </FormControl>
+                            </div>
 
                             <Autocomplete
                               freeSolo

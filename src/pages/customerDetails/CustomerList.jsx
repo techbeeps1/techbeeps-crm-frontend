@@ -115,10 +115,10 @@ const CustomerList = ({ data = [], fetchCustomer, type = "Customer", serverPagin
     };
   };
 
-  // Dynamic statistics calculation
-  const totalCustomers = serverPagination ? serverPagination.totalCount : (data ? data.length : 0);
-  const commercialCount = data ? data.filter(item => String(item?.typeOfCustomer || '').toLowerCase() === 'commerical' || String(item?.typeOfCustomer || '').toLowerCase() === 'commercial').length : 0;
-  const individualCount = data ? data.filter(item => String(item?.typeOfCustomer || '').toLowerCase() === 'individual').length : 0;
+  // Dynamic statistics calculation (aligned with Dashboard canonical KPI counts)
+  const totalCustomers = serverPagination?.summaryCounts?.totalCustomers ?? (serverPagination ? serverPagination.totalCount : (data ? data.length : 0));
+  const commercialCount = serverPagination?.summaryCounts?.commercialCount ?? (data ? data.filter(item => String(item?.typeOfCustomer || '').toLowerCase() === 'commerical' || String(item?.typeOfCustomer || '').toLowerCase() === 'commercial').length : 0);
+  const individualCount = serverPagination?.summaryCounts?.individualCount ?? (data ? data.filter(item => String(item?.typeOfCustomer || '').toLowerCase() === 'individual').length : 0);
   const countriesCount = useMemo(() => {
     if (!data) return 0;
     const countriesSet = new Set(

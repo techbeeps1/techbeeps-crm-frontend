@@ -7,6 +7,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber, normalizePhoneNumber, validatePersonName } from '../../utils/phoneUtil';
 import { validateDutchPostcode, formatDutchPostcode } from '../../utils/dutchAddressLookup';
+import { handleFormValidationErrors } from '../../utils/formErrorHelper';
 import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
 
 const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) => {
@@ -58,59 +59,8 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
     });
 
   const NewCustomer = async (e) => {
-    const firstCheck = validatePersonName(e?.firstName, 'First name');
-    if (firstCheck !== true) {
-      setError('firstName', { type: 'manual', message: firstCheck });
-      notifyError(firstCheck);
-      return;
-    }
-
-    const lastCheck = validatePersonName(e?.lastName, 'Last name');
-    if (lastCheck !== true) {
-      setError('lastName', { type: 'manual', message: lastCheck });
-      notifyError(lastCheck);
-      return;
-    }
-
-    if (!e?.email || e?.email?.trim() === '') {
-      setError('email', { type: 'manual', message: 'Email is required' });
-      notifyError('Email is required');
-      return;
-    }
-
-    if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(e?.email?.trim())) {
-      setError('email', { type: 'manual', message: 'Invalid email address' });
-      notifyError('Invalid email address');
-      return;
-    }
-
-    if (!e?.contact || e?.contact?.trim() === '') {
-      setError('contact', { type: 'manual', message: 'Contact number is required' });
-      notifyError('Contact number is required');
-      return;
-    } else if (!isValidPhoneNumber(e?.contact)) {
-      const msg = 'Please enter a valid phone number (e.g. 06 12345678 or +31 6 12345678).';
-      setError('contact', { type: 'manual', message: msg });
-      notifyError(msg);
-      return;
-    }
     e.contact = normalizePhoneNumber(e.contact);
-
-    const postcodeCheck = validateDutchPostcode(e?.postcode);
-    if (postcodeCheck !== true) {
-      setError('postcode', { type: 'manual', message: postcodeCheck });
-      notifyError(postcodeCheck);
-      return;
-    }
     e.postcode = formatDutchPostcode(e.postcode);
-
-    if (!e?.city || e?.city?.trim() === '') {
-      notifyError('City is required');
-      return;
-    } else if (e?.city?.trim().length < 2 || e?.city?.trim().length > 55) {
-      notifyError('City must be between 2 and 55 characters');
-      return;
-    }
 
     if (loading) return;
     setLoading(true);
@@ -182,7 +132,14 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
 
         {/* Modal Body Form */}
         <div className="p-6 overflow-y-auto space-y-5">
-          <form onSubmit={handleSubmit(onSubmit)} noValidate id="edit-customer-form" className="space-y-4">
+          <form
+            onSubmit={handleSubmit(onSubmit, (errs) =>
+              handleFormValidationErrors(errs, { fallbackMessage: 'Please fix the highlighted lead fields.' })
+            )}
+            noValidate
+            id="edit-customer-form"
+            className="space-y-4"
+          >
             {/* Status & Customer Type Dropdowns */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {customerData?.status !== "Converted" && (
@@ -347,7 +304,13 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
                 <input
                   type="email"
                   placeholder="e.g. naam@voorbeeld.nl"
-                  {...register('email', { required: 'Email is required' })}
+                  {...register('email', {
+                    required: 'Email is required',
+                    pattern: {
+                      value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                      message: 'Invalid email address',
+                    },
+                  })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {errors.email && (
@@ -471,7 +434,14 @@ const EditUserLead = ({ handler, setOpen, open, type = 'Lead', customerData }) =
                 <input
                   type="text"
                   placeholder="e.g. Amsterdam"
-                  {...register('city', { required: 'City is required' })}
+                  {...register('city', {
+                    validate: (v) => {
+                      const t = String(v || '').trim();
+                      if (!t) return 'City is required';
+                      if (t.length < 2 || t.length > 55) return 'City must be between 2 and 55 characters';
+                      return true;
+                    },
+                  })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {(errors.city || errors[type]?.city) && (

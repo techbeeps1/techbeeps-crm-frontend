@@ -716,14 +716,15 @@ const TaskPage = ({ jobId }) => {
                 {paginatedData.length > 0 ? (
                   paginatedData.map((item, index) => {
                     const isSelected = selectedStaff?._id === item._id;
+                    const effCustomer = item?.customer || (typeof item?.job?.customer === 'object' ? item.job.customer : null);
                     const initials = getInitials(
-                      item?.customer?.firstName,
-                      item?.customer?.lastName,
+                      effCustomer?.firstName,
+                      effCustomer?.lastName,
                       item?.summary
                     );
                     const avatarBg = getAvatarBg(index);
-                    const customerFullName = item?.customer 
-                      ? `${item.customer.firstName || ''} ${item.customer.lastName || ''}`.trim()
+                    const customerFullName = effCustomer
+                      ? (`${effCustomer.firstName || ''} ${effCustomer.lastName || ''}`.trim() || effCustomer.companyName || '')
                       : '';
 
                     return (
@@ -742,7 +743,7 @@ const TaskPage = ({ jobId }) => {
                               {initials}
                             </div>
                             <div>
-                              <div className="font-semibold text-slate-900 dark:text-white group-hover:text-primary transition-colors capitalize">
+                              <div className="font-semibold text-slate-900 dark:text-white group-hover:text-primary transition-colors">
                                 {item?.summary || 'Untitled Task'}
                               </div>
                               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
@@ -978,14 +979,33 @@ const TaskPage = ({ jobId }) => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                  Description *
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Description * <span className="font-normal normal-case text-slate-400">(5–125 characters)</span>
+                  </label>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      (watch('description') || '').length > 125
+                        ? 'text-rose-600'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {(watch('description') || '').length} / 125
+                  </span>
+                </div>
                 <textarea
                   rows={3}
                   placeholder="Detailed instructions for the assignee..."
-                  {...register('description', { required: 'Description is required' })}
-                  className="w-full px-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-medium text-slate-900 dark:text-white"
+                  {...register('description', {
+                    required: 'Description is required',
+                    minLength: { value: 5, message: 'Description should be at least 5 characters' },
+                    maxLength: { value: 125, message: 'Description cannot exceed 125 characters' },
+                  })}
+                  className={`w-full px-4 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium text-slate-900 dark:text-white ${
+                    (watch('description') || '').length > 125 || errors.description
+                      ? 'border-rose-400 focus:border-rose-500'
+                      : 'border-slate-200 dark:border-slate-700 focus:border-primary'
+                  }`}
                 />
                 {errors.description && (
                   <p className="text-rose-600 text-[11px] mt-1 font-semibold">{errors.description.message}</p>
@@ -1178,7 +1198,7 @@ const TaskPage = ({ jobId }) => {
                                 label:
                                   currentJobData?.index
                                     ? `Job #${currentJobData.index}`
-                                    : `Job #${String(field.value || jobId).slice(-6)}`,
+                                    : 'Current Job',
                                 value: field.value || jobId,
                               }
                             : null)

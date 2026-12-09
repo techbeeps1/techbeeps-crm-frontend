@@ -40,6 +40,7 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
             salesGroup: storageData?.salesGroup,
             storedForProject: storageData?.storedForProject,
             invoiceReference: storageData?.invoiceReference,
+            notes: storageData?.notes || '',
             invoicingStartDate: storageData?.invoicingStartDate ? new Date(storageData.invoicingStartDate) : '',
             lastInvoicedDate: storageData?.lastInvoicedDate ? new Date(storageData.lastInvoicedDate) : ''
         });
@@ -196,7 +197,7 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
 
                                     <div>
                                         <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                                            Billing Schedule
+                                            Bill Storage In Advance
                                         </label>
                                         <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
                                             {["In advance", "Afterwards"].map((option) => (
@@ -350,6 +351,18 @@ const ContractForm: React.FC<any> = ({ handler, storageData }) => {
                                             placeholderText="Select Last Invoiced date"
                                         />
                                     </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                                        Notes
+                                    </label>
+                                    <textarea
+                                        {...register('notes')}
+                                        rows={3}
+                                        placeholder="Enter notes..."
+                                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                    />
                                 </div>
 
                                 {/* Footer Actions */}

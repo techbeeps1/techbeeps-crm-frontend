@@ -16,6 +16,7 @@ const Customers = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [sortConfig, setSortConfig] = useState({ key: 'customerIndex', direction: 'desc' });
   const [totalCustomers, setTotalCustomers] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState<any>(null);
   const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ const Customers = () => {
           ? response.data.totalCustomers
           : (response.data.customers || []).length
       );
+      setSummaryCounts(response.data.summaryCounts || null);
       setTotalPages(response.data.totalPages || 1);
     } catch (err: any) {
       console.error('Error fetching customers:', err);
@@ -101,6 +103,7 @@ const Customers = () => {
           currentPage: page,
           totalPages,
           totalCount: totalCustomers,
+          summaryCounts,
           entriesPerPage: limit,
           onPageChange: setPage,
           onEntriesPerPageChange: (nextLimit: number) => {

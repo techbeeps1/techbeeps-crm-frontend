@@ -679,27 +679,45 @@ export default function DamageClaimsPage() {
                           </button>
 
                           {/* Edit */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedClaimForEdit(claim);
-                              setCreateModalOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
-                            title="Edit Claim"
-                          >
-                            <FiEdit2 className="text-xs" />
-                          </button>
+                          {(() => {
+                            const isLocked = claim.status === 'Settled' || claim.status === 'Closed';
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isLocked}
+                                  onClick={() => {
+                                    if (isLocked) return;
+                                    setSelectedClaimForEdit(claim);
+                                    setCreateModalOpen(true);
+                                  }}
+                                  className={`p-1.5 rounded-lg transition-colors ${
+                                    isLocked
+                                      ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer'
+                                  }`}
+                                  title={isLocked ? `Locked: ${claim.status} claims cannot be edited` : 'Edit Claim'}
+                                >
+                                  <FiEdit2 className="text-xs" />
+                                </button>
 
-                          {/* Delete */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteClaim(claim._id, claim.claimNumber)}
-                            className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                            title="Delete Claim"
-                          >
-                            <FiTrash2 className="text-xs" />
-                          </button>
+                                {/* Delete */}
+                                <button
+                                  type="button"
+                                  disabled={isLocked}
+                                  onClick={() => !isLocked && handleDeleteClaim(claim._id, claim.claimNumber)}
+                                  className={`p-1.5 rounded-lg transition-colors ${
+                                    isLocked
+                                      ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                      : 'hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 cursor-pointer'
+                                  }`}
+                                  title={isLocked ? `Locked: ${claim.status} claims cannot be deleted` : 'Delete Claim'}
+                                >
+                                  <FiTrash2 className="text-xs" />
+                                </button>
+                              </>
+                            );
+                          })()}
                         </div>
                       </td>
                     </tr>

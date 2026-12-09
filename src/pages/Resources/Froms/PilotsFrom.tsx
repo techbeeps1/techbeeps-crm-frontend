@@ -8,12 +8,18 @@ import { toast } from 'react-toastify';
 import Loader from "../../../common/Loader";
 import { MdWarehouse, MdAdd, MdEdit, MdCheck, MdLocationOn } from "react-icons/md";
 import DirtyConfirmDialog from "../../../components/common/DirtyConfirmDialog";
+import { runDutchAddressLookup } from "../../../components/common/DutchPostcodeLookup";
 
 const PilotsForm: React.FC<any> = ({ data, handler, countries }) => {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
+    const [lookupStatus, setLookupStatus] = useState<{ type: 'success' | 'info'; text: string } | null>(null);
     const { control, handleSubmit, setValue, formState: { errors, isDirty }, watch, reset } = useForm();
+
+    const handleAddressLookup = async () => {
+        await runDutchAddressLookup({ watch, setValue, setStatus: setLookupStatus });
+    };
 
     const notify = (message: string) => toast.success(message);
     const notifyError = (message: string) => toast.error(message, {
@@ -340,12 +346,21 @@ const PilotsForm: React.FC<any> = ({ data, handler, countries }) => {
                                                     {...field}
                                                     type="text"
                                                     placeholder="e.g. 1011 AB"
+                                                    onBlur={(e) => {
+                                                        field.onBlur();
+                                                        if (e.target.value) handleAddressLookup();
+                                                    }}
                                                     className="w-full px-3.5 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                                 />
                                             )}
                                         />
                                         {errors.postcode && (
                                             <p className="text-rose-500 text-xs mt-1 font-medium">{String(errors.postcode.message)}</p>
+                                        )}
+                                        {lookupStatus && (
+                                            <p className={`text-xs mt-1 font-medium ${lookupStatus.type === 'success' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                                {lookupStatus.text}
+                                            </p>
                                         )}
                                     </div>
 
@@ -364,6 +379,10 @@ const PilotsForm: React.FC<any> = ({ data, handler, countries }) => {
                                                     {...field}
                                                     type="text"
                                                     placeholder="e.g. 42"
+                                                    onBlur={() => {
+                                                        field.onBlur();
+                                                        handleAddressLookup();
+                                                    }}
                                                     className="w-full px-3.5 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                                 />
                                             )}

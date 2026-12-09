@@ -149,11 +149,11 @@ const UserLeadList = ({ data = [], fetchCustomer, type = "leads", serverPaginati
     }
   };
 
-  // Dynamic statistics calculation
-  const totalLeads = serverPagination ? serverPagination.totalCount : (data ? data.length : 0);
-  const newLeads = data ? data.filter(item => item?.status?.toString().toLowerCase() === 'new').length : 0;
-  const convertedLeads = data ? data.filter(item => item?.status?.toString().toLowerCase() === 'converted').length : 0;
-  const pendingLeads = totalLeads - convertedLeads;
+  // Dynamic statistics calculation (aligned with Dashboard canonical KPI counts)
+  const totalLeads = serverPagination?.summaryCounts?.totalLeads ?? (serverPagination ? serverPagination.totalCount : (data ? data.length : 0));
+  const newLeads = serverPagination?.summaryCounts?.newLeads ?? (data ? data.filter(item => item?.status?.toString().toLowerCase() === 'new').length : 0);
+  const convertedLeads = serverPagination?.summaryCounts?.convertedLeads ?? (data ? data.filter(item => item?.status?.toString().toLowerCase() === 'converted').length : 0);
+  const pendingLeads = serverPagination?.summaryCounts?.activeLeads ?? Math.max(0, totalLeads - convertedLeads);
 
   // Filtered and Sorted Data computation using React useMemo
   const processedData = useMemo(() => {

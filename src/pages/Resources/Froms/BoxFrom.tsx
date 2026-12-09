@@ -188,17 +188,29 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Rental Price ({currencySymbol}) <span className="text-rose-500">*</span>
+                                        Rental Price ({currencySymbol}){' '}
+                                        {!String(type || '').toLowerCase().includes('material') && (
+                                            <span className="text-rose-500">*</span>
+                                        )}
+                                        {String(type || '').toLowerCase().includes('material') && (
+                                            <span className="text-[10px] font-normal normal-case text-slate-400">(Optional)</span>
+                                        )}
                                     </label>
                                     <Controller
                                         name="rentalPrice"
                                         control={control}
                                         defaultValue=""
-                                        rules={{ required: "Rental Price is a required field" }}
+                                        rules={{
+                                            required: String(type || '').toLowerCase().includes('material')
+                                                ? false
+                                                : "Rental Price is a required field",
+                                            min: { value: 0, message: "Rental Price cannot be negative" },
+                                        }}
                                         render={({ field }) => (
                                             <input
                                                 {...field}
                                                 type="number"
+                                                min={0}
                                                 step="any"
                                                 placeholder="0.00"
                                                 className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
@@ -217,11 +229,15 @@ const BoxFrom: React.FC<any> = ({ type, data, handler }) => {
                                         name="sellingPrice"
                                         control={control}
                                         defaultValue=""
-                                        rules={{ required: "Selling Price is a required field" }}
+                                        rules={{
+                                            required: "Selling Price is a required field",
+                                            min: { value: 0, message: "Selling Price cannot be negative" },
+                                        }}
                                         render={({ field }) => (
                                             <input
                                                 {...field}
                                                 type="number"
+                                                min={0}
                                                 step="any"
                                                 placeholder="0.00"
                                                 className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"

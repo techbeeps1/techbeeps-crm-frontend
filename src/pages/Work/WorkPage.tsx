@@ -23,6 +23,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import NotesIcon from '@mui/icons-material/Notes';
 import Loader from '../../common/Loader';
+import { toast } from 'react-toastify';
 
 const typeColors: Record<string, { bg: string; border: string; badge: string; text: string }> = {
   move: {
@@ -76,6 +77,31 @@ const WorkPage: React.FC = () => {
   // Selected detail modal states
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [selectedAppointment, setSelectedAppointment] = useState<any | null>(null);
+  const [updatingApptId, setUpdatingApptId] = useState<string | null>(null);
+
+  const handleAppointmentStatusUpdate = async (apptId: string, nextStatus: 'Completed' | 'No-Show') => {
+    if (!apptId) return;
+    setUpdatingApptId(apptId);
+    try {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      await axios.patch(
+        `${apiPath}/api/appointment/${apptId}/status`,
+        { status: nextStatus },
+        { headers },
+      );
+      toast.success(`Appointment marked as ${nextStatus}`);
+      setAppointments((prev) =>
+        prev.map((a) => (String(a._id) === String(apptId) ? { ...a, status: nextStatus } : a)),
+      );
+      setSelectedAppointment((prev: any) =>
+        prev && String(prev._id) === String(apptId) ? { ...prev, status: nextStatus } : prev,
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to update appointment status');
+    } finally {
+      setUpdatingApptId(null);
+    }
+  };
 
   const { username, id, role }: any = useContext(UserContext) || {};
   const token = localStorage.getItem('token');
@@ -209,7 +235,7 @@ const WorkPage: React.FC = () => {
         date: apptDate,
         startTime: a.startTime ? new Date(a.startTime) : null,
         endTime: a.endTime ? new Date(a.endTime) : null,
-        status: 'scheduled',
+        status: a.status || 'Scheduled',
         customerName: custName,
         customerObj: customer,
         jobIndex: job?.index || '',
@@ -594,32 +620,61 @@ const WorkPage: React.FC = () => {
 
                       {/* Column 6: Status */}
                       <td className="py-4 px-5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            isTask && (item.status || '').toLowerCase() === 'done'
+                        {(() => {
+                          const norm = (item.status || '').toLowerCase();
+                          const badgeCls =
+                            norm === 'done' || norm === 'completed'
                               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                              : isTask && (item.status || '').toLowerCase() === 'in progress'
-                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60'
-                          }`}
-                        >
-                          {isTask ? item.status : 'SCHEDULED'}
-                        </span>
+                              : norm === 'no-show' || norm === 'cancelled'
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                              : norm === 'in progress'
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60';
+                          return (
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badgeCls}`}>
+                              {item.status || 'Scheduled'}
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       {/* Column 7: Actions */}
                       <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isTask) setSelectedTask(item.raw);
-                            else setSelectedAppointment(item.raw);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary hover:text-white hover:bg-primary bg-primary/10 transition-all cursor-pointer shadow-2xs active:scale-95"
-                        >
-                          <VisibilityIcon style={{ fontSize: 14 }} />
-                          <span>View Details</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {!isTask && String(item.status || 'Scheduled').toLowerCase() === 'scheduled' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={updatingApptId === item.rawId}
+                                onClick={() => handleAppointmentStatusUpdate(item.rawId, 'Completed')}
+                                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200 transition-all cursor-pointer disabled:opacity-50"
+                                title="Mark appointment Completed"
+                              >
+                                Complete
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingApptId === item.rawId}
+                                onClick={() => handleAppointmentStatusUpdate(item.rawId, 'No-Show')}
+                                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition-all cursor-pointer disabled:opacity-50"
+                                title="Mark appointment No-Show"
+                              >
+                                No-Show
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isTask) setSelectedTask(item.raw);
+                              else setSelectedAppointment(item.raw);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary hover:text-white hover:bg-primary bg-primary/10 transition-all cursor-pointer shadow-2xs active:scale-95"
+                          >
+                            <VisibilityIcon style={{ fontSize: 14 }} />
+                            <span>View Details</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1018,7 +1073,29 @@ const WorkPage: React.FC = () => {
               </div>
 
               {/* Dialog Footer */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-end">
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {String(selectedAppointment.status || 'Scheduled').toLowerCase() === 'scheduled' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingApptId === selectedAppointment._id}
+                        onClick={() => handleAppointmentStatusUpdate(selectedAppointment._id, 'Completed')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        Mark Completed
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingApptId === selectedAppointment._id}
+                        onClick={() => handleAppointmentStatusUpdate(selectedAppointment._id, 'No-Show')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        Mark No-Show
+                      </button>
+                    </>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setSelectedAppointment(null)}

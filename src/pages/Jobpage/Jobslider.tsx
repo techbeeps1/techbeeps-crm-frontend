@@ -54,6 +54,7 @@ import { confirmAction } from '../../components/common/ConfirmDialogHost';
 import AccessibleDialog from '../../components/common/AccessibleDialog';
 import { formatLabel } from '../../utils/labelUtil';
 import { sanitizeSvg } from '../../utils/sanitizeUtil';
+import { formatDutchPostcode } from '../../utils/dutchAddressLookup';
 
 interface JobsliderProps {
   job?: any | null;
@@ -67,6 +68,38 @@ interface NotesFormInputs {
   employeeNotes: string;
   customerNotes: string;
 }
+
+const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
+  PENDING: ['PROCESSING', 'CANCELLED'],
+  PROCESSING: ['CONFIRMED', 'EXECUTION', 'CANCELLED'],
+  CONFIRMED: ['EXECUTION', 'CANCELLED'],
+  EXECUTION: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: ['EXECUTION'],
+  CANCELLED: ['PROCESSING', 'PENDING'],
+  DRAFT: ['PROCESSING', 'CANCELLED'],
+};
+
+const normalizeJobStatusKey = (raw: string): string => {
+  const cleaned = String(raw || 'PENDING').trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    pending: 'PENDING',
+    'first contact': 'PENDING',
+    draft: 'PENDING',
+    processing: 'PROCESSING',
+    'quote sent': 'PROCESSING',
+    valuation: 'PROCESSING',
+    confirmed: 'CONFIRMED',
+    scheduled: 'CONFIRMED',
+    'in progress': 'EXECUTION',
+    execution: 'EXECUTION',
+    moving: 'EXECUTION',
+    completed: 'COMPLETED',
+    closed: 'COMPLETED',
+    cancelled: 'CANCELLED',
+    canceled: 'CANCELLED',
+  };
+  return aliases[cleaned] || cleaned.toUpperCase();
+};
 
 const statusOptions = [
   {
@@ -829,41 +862,51 @@ const Jobslider: React.FC<JobsliderProps> = ({
                 {isStatusDropdownOpen && (
                   <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-boxdark rounded-2xl shadow-xl border border-slate-200/90 dark:border-strokedark p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                     <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      Select Status
+                      Allowed Next Statuses
                     </div>
-                    {statusOptions.map((opt) => {
-                      const isSelected = selectedStatus.toUpperCase() === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => {
-                            setSelectedStatus(opt.value);
-                            setIsStatusDropdownOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${isSelected
-                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                              style={{ backgroundColor: opt.dotColor }}
-                            />
-                            <div>
-                              <div className="text-xs font-bold leading-tight">{opt.label}</div>
-                              <div className="text-[10px] text-slate-400 font-normal leading-tight mt-0.5">
-                                {opt.desc}
+                    {(() => {
+                      const normCurr = normalizeJobStatusKey(currentStatus);
+                      const allowedNext = ALLOWED_NEXT_STATUSES[normCurr] || [];
+                      const visibleOptions = statusOptions.filter(
+                        (opt) => opt.value === normCurr || allowedNext.includes(opt.value),
+                      );
+                      return visibleOptions.map((opt) => {
+                        const isSelected = selectedStatus.toUpperCase() === opt.value;
+                        const isCurrent = opt.value === normCurr;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSelectedStatus(opt.value);
+                              setIsStatusDropdownOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${isSelected
+                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                              }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: opt.dotColor }}
+                              />
+                              <div>
+                                <div className="text-xs font-bold leading-tight">
+                                  {opt.label}{isCurrent ? ' (Current)' : ''}
+                                </div>
+                                <div className="text-[10px] text-slate-400 font-normal leading-tight mt-0.5">
+                                  {opt.desc}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          {isSelected && (
-                            <CheckIcon style={{ fontSize: 16 }} className="text-primary flex-shrink-0 ml-2" />
-                          )}
-                        </button>
-                      );
-                    })}
+                            {isSelected && (
+                              <CheckIcon style={{ fontSize: 16 }} className="text-primary flex-shrink-0 ml-2" />
+                            )}
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
                 )}
               </div>
@@ -1169,11 +1212,20 @@ const Jobslider: React.FC<JobsliderProps> = ({
                       {item.typeOfProperty || 'Property'}
                     </span>
                   </div>
-                  <p className="font-extrabold text-slate-900 dark:text-white text-sm capitalize">
-                    Floor {item.floor || '0'}, House {item.houseNumber || '0'}{' '}
-                    {item.addition || ''} {item.street || 'N/A'} {item.city || ''}{' '}
-                    {item.country || ''}
-                  </p>
+                  <div className="space-y-1">
+                    <p className="font-extrabold text-slate-900 dark:text-white text-sm">
+                      {[
+                        `${item.street || 'N/A'} ${item.houseNumber || ''}${item.addition ? ` ${item.addition}` : ''}`.trim(),
+                        `${item.postcode ? `${formatDutchPostcode(item.postcode)} ` : ''}${item.city || ''}`.trim(),
+                        item.country || '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Floor {item.floor || '0'}
+                    </p>
+                  </div>
                   <div className="flex flex-wrap items-center gap-3 text-slate-500 pt-2 border-t border-slate-200/60 dark:border-strokedark">
                     {item.hasElevator && (
                       <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">

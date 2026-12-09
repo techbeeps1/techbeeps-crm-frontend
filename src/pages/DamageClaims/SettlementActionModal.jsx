@@ -84,8 +84,11 @@ export default function SettlementActionModal({ open, onClose, claim, onSuccess 
       );
 
       setSettlementType(claim.settlementType && claim.settlementType !== 'None' ? claim.settlementType : 'Direct Bank Transfer');
+      const refSuffix = claim.jobIndex
+        ? `J${claim.jobIndex}`
+        : (String(claim.claimNumber || claim._id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '0001');
       setPaymentReference(
-        claim.paymentReference || `SETTLE-${new Date().getFullYear()}-${claim.jobIndex || claim.claimNumber?.slice(-4) || 'PAY'}`
+        claim.paymentReference || `CLM-${new Date().getFullYear()}-${refSuffix}`
       );
       setSettlementNotes(claim.settlementNotes || '');
       setReleaseAgreementSigned(Boolean(claim.releaseAgreementSigned));
@@ -195,30 +198,63 @@ export default function SettlementActionModal({ open, onClose, claim, onSuccess 
         <form onSubmit={handleSubmit} className="p-5 md:p-6 overflow-y-auto space-y-6">
           {/* Target Status Selector */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2.5">
-              Select Target Workflow Status
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {STATUS_OPTIONS.map((st) => {
-                const Icon = st.icon;
-                const isSelected = targetStatus === st.id;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setTargetStatus(st.id)}
-                    className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/25 font-bold shadow-xs'
-                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    <Icon className="text-base" />
-                    <span className="text-xs">{st.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {(() => {
+              const currentSt = claim.status || 'Reported';
+              const isLockedSettled = currentSt === 'Settled' || currentSt === 'Closed';
+              const ALLOWED_CLAIM_TRANSITIONS = {
+                'Reported': ['Under Review', 'Inspection Scheduled', 'Rejected'],
+                'Under Review': ['Inspection Scheduled', 'Approved', 'Partially Approved', 'Rejected'],
+                'Inspection Scheduled': ['Under Review', 'Approved', 'Partially Approved', 'Rejected'],
+                'Approved': ['Settled', 'Partially Approved'],
+                'Partially Approved': ['Settled', 'Approved'],
+                'Settled': [],
+                'Closed': [],
+                'Rejected': ['Under Review'],
+              };
+              const allowedNext = ALLOWED_CLAIM_TRANSITIONS[currentSt] || [];
+              return (
+                <>
+                  {isLockedSettled && (
+                    <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
+                      <strong>Locked:</strong> This claim is <strong>{currentSt}</strong> and cannot be modified or transitioned further.
+                    </div>
+                  )}
+                  <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2.5">
+                    Select Target Workflow Status <span className="font-normal normal-case text-slate-400">(Current: {currentSt})</span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {STATUS_OPTIONS.map((st) => {
+                      const Icon = st.icon;
+                      const isSelected = targetStatus === st.id;
+                      const isCurrent = st.id === currentSt;
+                      const isAllowed = isCurrent || (!isLockedSettled && allowedNext.includes(st.id));
+                      const disabledReason = isLockedSettled
+                        ? `Locked: Claim is already ${currentSt}`
+                        : `Cannot jump from '${currentSt}' to '${st.label}'. Allowed next: ${allowedNext.join(', ') || 'None'}`;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          disabled={!isAllowed}
+                          title={!isAllowed ? disabledReason : st.label}
+                          onClick={() => isAllowed && setTargetStatus(st.id)}
+                          className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 ${
+                            !isAllowed
+                              ? 'border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/30 text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60'
+                              : isSelected
+                              ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/25 font-bold shadow-xs cursor-pointer'
+                              : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-pointer'
+                          }`}
+                        >
+                          <Icon className="text-base" />
+                          <span className="text-xs">{st.label}{isCurrent ? ' (Current)' : ''}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Section: Settlement & Payout Calculation (For Approved, Partially Approved, Settled) */}
@@ -381,29 +417,47 @@ export default function SettlementActionModal({ open, onClose, claim, onSuccess 
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={processing || (['Approved', 'Partially Approved', 'Settled'].includes(targetStatus) && numApproved > (claim.totalClaimedAmount || 0))}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-white shadow-md shadow-primary/25 disabled:opacity-50 cursor-pointer transition-all active:scale-95"
-            >
-              {processing ? (
-                <span>Saving Decision...</span>
-              ) : (
-                <>
-                  <FiCheck className="text-sm" />
-                  <span>Update Status & Settlement</span>
-                </>
-              )}
-            </button>
-          </div>
+          {(() => {
+            const isLockedSettled = claim.status === 'Settled' || claim.status === 'Closed';
+            const exceedsClaimed = ['Approved', 'Partially Approved', 'Settled'].includes(targetStatus) && numApproved > (claim.totalClaimedAmount || 0);
+            const saveDisabled = processing || isLockedSettled || exceedsClaimed;
+            const disabledReason = isLockedSettled
+              ? `Locked: ${claim.status} claims cannot be modified.`
+              : exceedsClaimed
+              ? `Approved amount cannot exceed claimed amount (${formatCurrency(claim.totalClaimedAmount || 0)}).`
+              : '';
+            return (
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-rose-600 font-medium">
+                  {disabledReason}
+                </div>
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saveDisabled}
+                    title={disabledReason || 'Update Status & Settlement'}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-white shadow-md shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all active:scale-95"
+                  >
+                    {processing ? (
+                      <span>Saving Decision...</span>
+                    ) : (
+                      <>
+                        <FiCheck className="text-sm" />
+                        <span>Update Status & Settlement</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </form>
       </div>
     </Dialog>

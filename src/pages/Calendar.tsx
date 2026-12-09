@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useContext } from 're
 import PropTypes from 'prop-types';
 import axios from 'axios';
 import moment from 'moment';
+import 'moment/locale/nl';
 import { format as dateFnsFormat, isValid as dateFnsIsValid } from 'date-fns';
 import { Calendar, Views, View, momentLocalizer } from 'react-big-calendar';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -41,6 +42,8 @@ import {
 import { apiPath } from '../../apiPath';
 import { OfflineNoticeCard } from '../components/OfflineNoticeCard';
 
+moment.locale('nl');
+moment.updateLocale('nl', { week: { dow: 1, doy: 4 } });
 const localizer = momentLocalizer(moment);
 
 type DayLayoutAlgorithm = 'overlap' | 'no-overlap';
@@ -486,6 +489,21 @@ export function TaskPlanningCalendar({
         <div className="flex-grow google-calendar-wrapper h-[76vh]">
           <Calendar
             localizer={localizer}
+            culture="nl"
+            messages={{
+              today: 'Vandaag',
+              previous: 'Vorige',
+              next: 'Volgende',
+              month: 'Maand',
+              week: 'Week',
+              day: 'Dag',
+              agenda: 'Agenda',
+              date: 'Datum',
+              time: 'Tijd',
+              event: 'Afspraak',
+              noEventsInRange: 'Geen afspraken in deze periode.',
+              showMore: (total: number) => `+${total} meer`,
+            }}
             events={filteredEvents}
             startAccessor="start"
             endAccessor="end"

@@ -21,6 +21,7 @@ const LeadsPage = () => {
   });
   const [sortConfig, setSortConfig] = useState({ key: 'leadIndex', direction: 'desc' });
   const [totalLeads, setTotalLeads] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState<any>(null);
   const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
@@ -56,6 +57,7 @@ const LeadsPage = () => {
           ? response.data.totalLeads
           : (response.data.leads || []).length
       );
+      setSummaryCounts(response.data.summaryCounts || null);
       setTotalPages(response.data.totalPages || 1);
     } catch (err: any) {
       console.error('Error fetching customers:', err);
@@ -104,6 +106,7 @@ const LeadsPage = () => {
           currentPage: page,
           totalPages,
           totalCount: totalLeads,
+          summaryCounts,
           entriesPerPage: limit,
           onPageChange: setPage,
           onEntriesPerPageChange: (nextLimit: number) => {

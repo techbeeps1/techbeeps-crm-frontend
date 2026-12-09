@@ -10,6 +10,7 @@ import { toast } from 'react-toastify';
 import { isValidPhoneNumber } from '../../utils/phoneUtil';
 import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
+import AccessibleDialog from '../../components/common/AccessibleDialog';
 
 const EMPTY_CUSTOMER_VALUES = {
   typeOfCustomer: '',
@@ -169,14 +170,13 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
-      onClick={handleClose}
+    <AccessibleDialog
+      open={open}
+      onClose={handleClose}
+      maxWidthClass="max-w-2xl"
+      hideCloseButton
     >
-      <div
-        className="bg-white dark:bg-boxdark rounded-2xl shadow-2xl border border-slate-100 dark:border-strokedark max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200 font-sans"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-white dark:bg-boxdark rounded-2xl shadow-2xl border border-slate-100 dark:border-strokedark w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200 font-sans">
         {/* Modal Header & Wizard Progress */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-strokedark bg-slate-50/60 dark:bg-slate-800/40">
           <div className="flex items-center gap-3">
@@ -591,8 +591,6 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
             )}
           </div>
         </div>
-      </div>
-
       {/* EXEC-30: Dirty Form Confirmation Dialog for New Customer */}
       <DirtyConfirmDialog
         open={showDirtyConfirm}
@@ -603,7 +601,8 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
         onContinueEditing={() => setShowDirtyConfirm(false)}
         onDiscardChanges={handleForceClose}
       />
-    </div>
+      </div>
+    </AccessibleDialog>
   );
 };
 
