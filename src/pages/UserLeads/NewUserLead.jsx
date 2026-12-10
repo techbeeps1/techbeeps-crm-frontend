@@ -7,6 +7,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { isValidPhoneNumber, normalizePhoneNumber, validatePersonName } from '../../utils/phoneUtil';
 import { validateDutchPostcode, formatDutchPostcode } from '../../utils/dutchAddressLookup';
+import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 import { handleFormValidationErrors } from '../../utils/formErrorHelper';
 import DirtyConfirmDialog from '../../components/common/DirtyConfirmDialog';
 
@@ -34,6 +35,7 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
     control,
     reset,
     watch,
+    setValue,
     setError,
   } = useForm({ defaultValues: EMPTY_LEAD_VALUES });
 
@@ -41,6 +43,17 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
   const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [forceDuplicate, setForceDuplicate] = useState(false);
+
+  const postcodeWatch = watch('postcode');
+  const houseNumberWatch = watch('houseNumber');
+
+  React.useEffect(() => {
+    if (!postcodeWatch || !houseNumberWatch) return;
+    const timer = setTimeout(() => {
+      runDutchAddressLookup({ watch, setValue });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [postcodeWatch, houseNumberWatch, watch, setValue]);
 
   React.useEffect(() => {
     if (open) {
@@ -449,8 +462,8 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
               </div>
             </div>
 
-            {/* Postal Code, City, Language */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Postal Code, House Number, City, Language */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
                   Postal Code <span className="text-rose-500">*</span>
@@ -458,7 +471,12 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                 <input
                   type="text"
                   placeholder="e.g. 1012 AB"
-                  {...register('postcode', { validate: validateDutchPostcode })}
+                  {...register('postcode', {
+                    validate: validateDutchPostcode,
+                    onBlur: () => {
+                      runDutchAddressLookup({ watch, setValue });
+                    },
+                  })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                 />
                 {(errors.postcode || errors[type]?.postcode) && (
@@ -466,6 +484,22 @@ const NewUserLead = ({ handler, setOpen, open, type = "leads" }) => {
                     {errors.postcode?.message || errors[type]?.postcode?.message}
                   </span>
                 )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  House Number
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 12"
+                  {...register('houseNumber', {
+                    onBlur: () => {
+                      runDutchAddressLookup({ watch, setValue });
+                    },
+                  })}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                />
               </div>
 
               <div>
