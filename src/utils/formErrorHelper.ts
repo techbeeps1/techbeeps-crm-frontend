@@ -50,7 +50,7 @@ export function handleFormValidationErrors(errors: Record<string, any>): FlatFor
         : null;
       const target =
         byName ||
-        (document.querySelector('[aria-invalid="true"], .border-rose-500, .border-red-500, .text-rose-500') as HTMLElement | null);
+        (document.querySelector('[aria-invalid="true"], .border-rose-500, .border-red-500, .text-rose-500, [role="alert"]') as HTMLElement | null);
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         if (typeof target.focus === 'function') {
