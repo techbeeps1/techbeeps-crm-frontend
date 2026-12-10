@@ -233,10 +233,11 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             onClick={downloadInvoice}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-2xs"
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <PictureAsPdfIcon fontSize="small" className="text-rose-500" />
-            <span>Download PDF</span>
+            <span>{loading ? 'Downloading...' : 'Download PDF'}</span>
           </button>
 
           <button

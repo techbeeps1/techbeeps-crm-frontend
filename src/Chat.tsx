@@ -6,7 +6,7 @@ import { UserContext } from './UserContext';
 import { uniqBy } from 'lodash';
 import axios from 'axios';
 import Contact from './Contact';
-import { chatApiPath, imageUrl } from '../apiPath';
+import { apiPath, chatApiPath, imageUrl } from '../apiPath';
 import { EmailContext } from './EmailProvider/EmailContext';
 import { toast } from 'react-toastify';
 import {
@@ -308,19 +308,22 @@ export default function Chat() {
     }
   }, [messagesPerUser[selectedUserId!]]);
 
+  const [contactsLoading, setContactsLoading] = useState(true);
+
   useEffect(() => {
-    axios.get(`${chatApiPath}/people`).then((res) => {
+    let cancelled = false;
+    const applyPeopleList = (peopleList: User[]) => {
+      if (cancelled) return;
       const allMap: Record<string, User> = {};
-      const peopleList: User[] = res.data || [];
       peopleList.forEach((p: User) => {
-        allMap[p._id] = p;
+        if (p?._id) allMap[p._id] = p;
       });
       setAllPeople(allMap);
       totalPeopleRef.current = allMap;
 
       const offlinePeopleMap: Record<string, User> = {};
       peopleList.forEach((p: User) => {
-        if (!onlinePeople[p._id]) {
+        if (p?._id && !onlinePeople[p._id]) {
           offlinePeopleMap[p._id] = p;
         }
       });
@@ -329,9 +332,41 @@ export default function Chat() {
       if (onlineUsers && onlineUsers.length > 0) {
         showOnlinePeople(onlineUsers as any);
       }
-    }).catch((err) => {
-      console.error("Error fetching /people:", err);
-    });
+    };
+
+    const loadContacts = async () => {
+      setContactsLoading(true);
+      try {
+        const res = await axios.get(`${chatApiPath}/people`);
+        const list: User[] = Array.isArray(res.data) ? res.data : [];
+        if (list.length > 0) {
+          applyPeopleList(list);
+          return;
+        }
+      } catch (err) {
+        console.error("Error fetching /people, falling back to /api/employees:", err);
+      }
+      try {
+        const empRes = await axios.get(`${apiPath}/user/all`);
+        const raw = empRes.data?.users || empRes.data?.data || empRes.data || [];
+        const mapped: User[] = (Array.isArray(raw) ? raw : []).map((e: any) => ({
+          _id: e._id,
+          username: e.username || e.name || `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email || 'Staff',
+          firstName: e.firstName,
+          lastName: e.lastName,
+          email: e.email,
+          profileImage: e.profileImage,
+        }));
+        applyPeopleList(mapped);
+      } catch (empErr) {
+        console.error("Error fetching fallback /user/all:", empErr);
+      } finally {
+        if (!cancelled) setContactsLoading(false);
+      }
+    };
+
+    loadContacts();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {

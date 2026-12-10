@@ -10,6 +10,7 @@ import Reporting from '../Methods/Reporting/Reporting';
 import { MdShield, MdCalculate, MdDeleteSweep, MdDescription } from 'react-icons/md';
 import { UserContext } from '../../UserContext';
 import { getAvailableSettings } from '../../utils/availableSettingsCache';
+import { setAppLanguage } from '../../utils/i18n';
 import { toast } from 'react-toastify';
 import axios from 'axios';
 import { apiPath } from '../../../apiPath';
@@ -243,15 +244,15 @@ const AppSettings = () => {
             </label>
             <select
               value={generalSettings.language}
-              onChange={(e) => setGeneralSettings({ ...generalSettings, language: e.target.value })}
+              onChange={(e) => {
+                const nextLang = e.target.value;
+                setGeneralSettings({ ...generalSettings, language: nextLang });
+                setAppLanguage(nextLang);
+              }}
               className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-lg border border-stroke dark:border-strokedark py-2.5 px-4 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm font-medium"
             >
               <option value="Dutch">Dutch (Nederlands)</option>
-              <option value="US English">English (United States)</option>
-              <option value="UK English">English (United Kingdom)</option>
-              <option value="DE German">German (Deutsch)</option>
-              <option value="FR French">French (Français)</option>
-              <option value="ES Spanish">Spanish (Español)</option>
+              <option value="US English">English</option>
             </select>
             <span className="text-[11px] text-body dark:text-bodydark mt-1.5 block">
               Applied across all client portals and exported documents

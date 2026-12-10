@@ -174,7 +174,7 @@ const LinkQuotePopup: React.FC<LinkQuotePopupProps> = ({
               {jobData && jobData.length > 0 ? (
                 jobData.map((job) => (
                   <option key={job._id} value={job._id}>
-                    Job #{job.index || job._id?.slice(-6)} - {job.customer?.firstName} {job.customer?.lastName} ({job.stage || 'Active'})
+                    Job #{job.index || job._id?.slice(-6)} - {job.customer?.firstName} {job.customer?.lastName} ({job.status || job.stage || 'Draft'})
                   </option>
                 ))
               ) : (

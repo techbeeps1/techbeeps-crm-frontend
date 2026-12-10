@@ -148,9 +148,9 @@ const InvoicePopup = ({ type, index, date, open, onClose, SendInvoice, expireDat
               control={control}
               name="date"
               label="Invoice date"
-              rules={{ required: "Invoice date is required" }}
+              rules={{ required: (isFinalizedInvoice || isLockedQuote) ? false : "Invoice date is required" }}
               errors={errors}
-              disabled={true}
+              disabled={(isFinalizedInvoice || isLockedQuote) && Boolean(watch('date'))}
               minDate={new Date()}
             />
             <DatePickerComponent

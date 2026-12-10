@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../utils/i18n';
 import { NavLink, useLocation } from 'react-router-dom';
 import { UserContext } from '../UserContext';
 import { GiAutoRepair } from "react-icons/gi";
@@ -48,6 +49,7 @@ interface MenuItem {
 }
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
+  const { t } = useTranslation();
   const location = useLocation();
 
   const { pathname, search } = location;
@@ -483,7 +485,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
 
                         {isExpanded && (
                           <span className="font-medium whitespace-nowrap">
-                            {item.label}
+                            {t(item.label)}
                           </span>
                         )}
                       </div>
@@ -561,7 +563,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
 
                     {isExpanded && (
                       <span className="font-medium whitespace-nowrap">
-                        {item.label}
+                        {t(item.label)}
                       </span>
                     )}
                   </NavLink>

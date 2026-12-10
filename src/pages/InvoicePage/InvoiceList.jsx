@@ -263,8 +263,8 @@ const InvoiceList = ({ customerId }) => {
         valB = Number(b?.total || 0);
         return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
       } else if (sortConfig.key === 'status') {
-        valA = a?.Status || '';
-        valB = b?.Status || '';
+        valA = String(a?.Status || a?.status || 'Draft').trim().toLowerCase();
+        valB = String(b?.Status || b?.status || 'Draft').trim().toLowerCase();
       }
 
       if (typeof valA === 'string') valA = valA.toLowerCase();
