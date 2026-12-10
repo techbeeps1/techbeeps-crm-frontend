@@ -67,10 +67,16 @@ const CommunicationLog = ({ id }) => {
         setPayModalOpen(false);
     };
 
-    const handleAllLogs = async () => {
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalLog, setTotalLog] = useState(0);
+
+    const handleAllLogs = async (targetPage = page) => {
         try {
-            const response = await axios.get(`${apiPath}/api/logCommunicationList?invoiceId=${Id ? Id : id}`);
+            const response = await axios.get(`${apiPath}/api/logCommunicationList?invoiceId=${Id ? Id : id}&page=${targetPage}&limit=5`);
             setData(response["data"]?.logList || []);
+            setTotalPages(Math.max(1, Number(response["data"]?.totalPages || 1)));
+            setTotalLog(Number(response["data"]?.totalLog || 0));
         } catch (err) {
             console.error(err.message);
         }
@@ -252,6 +258,40 @@ const CommunicationLog = ({ id }) => {
                             </div>
                         );
                     })}
+                </div>
+            )}
+
+            {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-3 border-t border-slate-200/80">
+                    <span className="text-xs font-medium text-slate-500">
+                        Page {page} of {totalPages} ({totalLog} total)
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={page <= 1}
+                            onClick={() => {
+                                const next = Math.max(1, page - 1);
+                                setPage(next);
+                                handleAllLogs(next);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                            Previous
+                        </button>
+                        <button
+                            type="button"
+                            disabled={page >= totalPages}
+                            onClick={() => {
+                                const next = Math.min(totalPages, page + 1);
+                                setPage(next);
+                                handleAllLogs(next);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                            Next
+                        </button>
+                    </div>
                 </div>
             )}
 

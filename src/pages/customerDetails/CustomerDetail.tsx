@@ -36,7 +36,7 @@ const tabs = [
         icon: MdChatBubbleOutline,
     },
     {
-        label: 'Email',
+        label: 'Email History',
         icon: MdMailOutline,
     },
     {
@@ -95,11 +95,10 @@ const CustomerDetail = () => {
                             <button
                                 key={index}
                                 onClick={() => setSelectedTab(index)}
-                                className={`group flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap cursor-pointer ${
-                                    isActive
+                                className={`group flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap cursor-pointer ${isActive
                                         ? "bg-primary text-white shadow-md shadow-primary/20"
                                         : "text-slate-600 hover:text-primary hover:bg-primary/5"
-                                }`}
+                                    }`}
                             >
                                 <Icon className={`text-lg transition-transform duration-200 ${isActive ? "text-white" : "text-slate-400 group-hover:text-primary"}`} />
                                 <span>{tab.label}</span>
@@ -140,4 +139,4 @@ const CustomerDetail = () => {
     );
 };
 
-export default CustomerDetail;
+export default CustomerDetail;
