@@ -15,6 +15,7 @@ import { apiPath } from '../apiPath';
 
 const DefaultLayout = lazy(() => import('./layout/DefaultLayout'));
 const ECommerce = lazy(() => import('./pages/Dashboard/ECommerce'));
+const ReportsPage = lazy(() => import('./pages/Reports/ReportsPage'));
 const AcceptQuotation = lazy(() => import('./pages/ActivityModule/AcceptQuotation'));
 const UserRoot = lazy(() => import('./pages/Authentication/UserRoot'));
 const ThankYouPage = lazy(() => import('./pages/ActivityModule/ThankYouPage'));
@@ -121,6 +122,14 @@ function App() {
                     element={
                       <ProtectedRoute access="Dashboard">
                         <ECommerce />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/reports"
+                    element={
+                      <ProtectedRoute access="Dashboard">
+                        <ReportsPage />
                       </ProtectedRoute>
                     }
                   />

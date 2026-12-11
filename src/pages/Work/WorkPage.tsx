@@ -103,6 +103,64 @@ const WorkPage: React.FC = () => {
     }
   };
 
+  // F-04: Field Work state (Colli, Notes & Customer Signature)
+  const [colliCount, setColliCount] = useState<number>(0);
+  const [colliNotes, setColliNotes] = useState<string>('');
+  const [signerName, setSignerName] = useState<string>('');
+  const [savingFieldWork, setSavingFieldWork] = useState<boolean>(false);
+  const sigCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = React.useRef<boolean>(false);
+
+  React.useEffect(() => {
+    const fo = selectedAppointment?.jobId?.fieldOperations;
+    setColliCount(fo?.colliCount ?? 0);
+    setColliNotes(fo?.colliNotes ?? '');
+    setSignerName(fo?.customerSignature?.signerName ?? '');
+    const canvas = sigCanvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      const sigData = fo?.customerSignature?.signatureData;
+      if (sigData && ctx) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = sigData;
+      }
+    }
+  }, [selectedAppointment]);
+
+  const handleSaveFieldWork = async (jobId: string) => {
+    if (!jobId) return;
+    setSavingFieldWork(true);
+    try {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const signatureData = sigCanvasRef.current ? sigCanvasRef.current.toDataURL('image/png') : '';
+      await axios.put(
+        `${apiPath}/api/jobs/${jobId}/field-work`,
+        {
+          colliCount,
+          colliNotes,
+          customerSignature: signerName.trim()
+            ? { signerName: signerName.trim(), signatureData, signedAt: new Date().toISOString() }
+            : undefined,
+        },
+        { headers }
+      );
+      toast.success('Field work & sign-off saved');
+      setSelectedAppointment(null);
+      fetchData();
+    } catch (err: any) {
+      const status = err?.response?.status ? ` (${err.response.status})` : '';
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          `Failed to save field work${status}`
+      );
+    } finally {
+      setSavingFieldWork(false);
+    }
+  };
+
   const { username, id, role }: any = useContext(UserContext) || {};
   const token = localStorage.getItem('token');
 
@@ -745,7 +803,7 @@ const WorkPage: React.FC = () => {
               </div>
 
               {/* Dialog Content */}
-              <div className="p-6 space-y-5 text-xs">
+              <div className="p-6 space-y-5 text-xs max-h-[65vh] overflow-y-auto">
                 {/* Date & Status Grid */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
@@ -924,7 +982,7 @@ const WorkPage: React.FC = () => {
               </div>
 
               {/* Dialog Content */}
-              <div className="p-6 space-y-5 text-xs">
+              <div className="p-6 space-y-5 text-xs max-h-[65vh] overflow-y-auto">
                 {/* Date & Time Grid */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
@@ -1070,12 +1128,110 @@ const WorkPage: React.FC = () => {
                     </p>
                   </div>
                 )}
+
+                {selectedAppointment.jobId && (
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Field Work & Customer Sign-Off
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Colli Count</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={colliCount}
+                          onChange={(e) => setColliCount(Number(e.target.value) || 0)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">Customer Signer Name</label>
+                        <input
+                          type="text"
+                          placeholder="Full name"
+                          value={signerName}
+                          onChange={(e) => setSignerName(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Field / Colli Notes</label>
+                      <textarea
+                        rows={2}
+                        placeholder="On-site notes, extra materials, access remarks..."
+                        value={colliNotes}
+                        onChange={(e) => setColliNotes(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-semibold text-slate-500">Customer Signature</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const c = sigCanvasRef.current;
+                            if (c) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+                          }}
+                          className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                      <canvas
+                        ref={sigCanvasRef}
+                        width={360}
+                        height={100}
+                        onMouseDown={(e) => {
+                          isDrawingRef.current = true;
+                          const ctx = sigCanvasRef.current?.getContext('2d');
+                          const rect = sigCanvasRef.current?.getBoundingClientRect();
+                          if (ctx && rect) {
+                            ctx.beginPath();
+                            ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+                          }
+                        }}
+                        onMouseMove={(e) => {
+                          if (!isDrawingRef.current) return;
+                          const ctx = sigCanvasRef.current?.getContext('2d');
+                          const rect = sigCanvasRef.current?.getBoundingClientRect();
+                          if (ctx && rect) {
+                            ctx.lineWidth = 2;
+                            ctx.lineCap = 'round';
+                            ctx.strokeStyle = '#1e293b';
+                            ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+                            ctx.stroke();
+                          }
+                        }}
+                        onMouseUp={() => { isDrawingRef.current = false; }}
+                        onMouseLeave={() => { isDrawingRef.current = false; }}
+                        className="w-full h-[100px] bg-white rounded-lg border border-slate-300 dark:border-slate-600 cursor-crosshair"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingFieldWork}
+                      onClick={() =>
+                        handleSaveFieldWork(
+                          typeof selectedAppointment.jobId === 'string'
+                            ? selectedAppointment.jobId
+                            : selectedAppointment.jobId?._id
+                        )
+                      }
+                      className="px-3.5 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingFieldWork ? 'Saving...' : 'Save Field Work'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Dialog Footer */}
               <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {String(selectedAppointment.status || 'Scheduled').toLowerCase() === 'scheduled' && (
+                  {String(selectedAppointment.status || 'Scheduled').toLowerCase() === 'scheduled' ? (
                     <>
                       <button
                         type="button"
@@ -1094,6 +1250,10 @@ const WorkPage: React.FC = () => {
                         Mark No-Show
                       </button>
                     </>
+                  ) : (
+                    <span className="px-3 py-1.5 rounded-xl text-xs font-bold uppercase bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                      Status: {selectedAppointment.status}
+                    </span>
                   )}
                 </div>
                 <button

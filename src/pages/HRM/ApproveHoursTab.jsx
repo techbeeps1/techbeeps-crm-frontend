@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useContext } from 'react';
 import axios from 'axios';
+import { computeShiftSurcharge } from '../../utils/caoSurchargeUtil';
 import { apiPath } from '../../../apiPath';
 import { UserContext } from '../../UserContext';
 import {
@@ -790,6 +791,15 @@ const ApproveHoursTab = () => {
                             +{shift.overtimeHours}h OT
                           </span>
                         )}
+                        {(() => {
+                          const sc = computeShiftSurcharge(shift);
+                          if (!sc.pct) return null;
+                          return (
+                            <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-semibold mt-0.5">
+                              {sc.label} +{sc.pct}%
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       {/* Status */}

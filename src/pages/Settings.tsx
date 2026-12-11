@@ -1,7 +1,7 @@
 
 import AppSettings from './Admin/Setting';
-const Settings = () => {
 
+const Settings = () => {
   return (
     <>
       <div className="mx-auto">

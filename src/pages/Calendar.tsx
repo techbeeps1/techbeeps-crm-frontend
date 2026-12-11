@@ -112,6 +112,10 @@ export function TaskPlanningCalendar({
   const { username, id, role, userData, isAdmin }: any = useContext(UserContext) || {};
   const isUserAdmin = isAdmin || role === 'Admin' || userData?.role === 'Admin';
 
+  const [showResourceBoard, setShowResourceBoard] = useState(false);
+  const [boardDate, setBoardDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rawAppointments, setRawAppointments] = useState<any[]>([]);
+
   const fetchAppointments = async () => {
     setLoading(true);
     setError(null);
@@ -121,6 +125,7 @@ export function TaskPlanningCalendar({
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const list = res.data.data || res.data || [];
+      setRawAppointments(Array.isArray(list) ? list : []);
 
       // EXEC-31: Draft vs Published appointment handling
       // Planners and Admins see both Draft reservations and Published schedules;
@@ -442,8 +447,60 @@ export function TaskPlanningCalendar({
     );
   }
 
+  const [publishingDay, setPublishingDay] = useState(false);
+
+  const handlePublishWholeDay = async () => {
+    const drafts = (rawAppointments || []).filter((a: any) => {
+      const d = a?.date || a?.startTime;
+      if (!d) return false;
+      const iso = new Date(d).toISOString().slice(0, 10);
+      return iso === boardDate && String(a?.status || 'Draft').toLowerCase() === 'draft';
+    });
+    if (drafts.length === 0) {
+      toast.info(`No Draft appointments on ${boardDate} to publish.`);
+      return;
+    }
+    setPublishingDay(true);
+    try {
+      const token = localStorage.getItem('token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      await Promise.all(
+        drafts.map((a: any) =>
+          axios.patch(
+            `${apiPath}/api/appointment/${a._id}/status`,
+            { status: 'Scheduled', publicationStatus: 'Published' },
+            { headers }
+          )
+        )
+      );
+      toast.success(`Published ${drafts.length} appointment(s) for ${boardDate}`);
+      fetchAppointments();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to publish day');
+    } finally {
+      setPublishingDay(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-boxdark-2 text-slate-800 dark:text-slate-100 p-4 md:p-6 font-sans flex flex-col">
+      {/* Publish Whole Day Bar */}
+      <div className="flex items-center justify-end gap-2 pb-3 mb-1">
+        <input
+          type="date"
+          value={boardDate}
+          onChange={(e) => setBoardDate(e.target.value)}
+          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-strokedark bg-white dark:bg-boxdark text-xs font-semibold"
+        />
+        <button
+          type="button"
+          onClick={handlePublishWholeDay}
+          disabled={publishingDay}
+          className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-all"
+        >
+          {publishingDay ? 'Publishing...' : 'Publish Whole Day'}
+        </button>
+      </div>
       {/* Category Pills Bar */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-1">
         <button

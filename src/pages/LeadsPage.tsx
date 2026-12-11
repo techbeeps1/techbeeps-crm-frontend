@@ -4,6 +4,7 @@ import { apiPath } from '../../apiPath';
 
 import Loader from '../common/Loader';
 import UserLeadList from './UserLeads/UserLeadList';
+import CsvImportExportBar from '../components/CsvImportExportBar';
 import { OfflineNoticeCard } from '../components/OfflineNoticeCard';
 
 const LeadsPage = () => {
@@ -99,6 +100,9 @@ const LeadsPage = () => {
 
   return (
     <div className="w-full min-h-[calc(100vh-84px)] bg-slate-50/50 dark:bg-boxdark-2 overflow-y-auto">
+      <div className="px-4 pt-3 flex justify-end">
+        <CsvImportExportBar entity="leads" label="Leads" onImported={fetchCustomers} />
+      </div>
       <UserLeadList
         data={customersList}
         fetchCustomer={fetchCustomers}

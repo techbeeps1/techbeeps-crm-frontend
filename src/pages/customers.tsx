@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { apiPath } from '../../apiPath';
 import CustomerList from './customerDetails/CustomerList';
+import CsvImportExportBar from '../components/CsvImportExportBar';
 import Loader from '../common/Loader';
 import { OfflineNoticeCard } from '../components/OfflineNoticeCard';
 
@@ -95,6 +96,9 @@ const Customers = () => {
 
   return (
     <div className="w-full min-h-[calc(100vh-84px)] bg-slate-50/50 dark:bg-boxdark-2">
+      <div className="px-4 pt-3 flex justify-end">
+        <CsvImportExportBar entity="customers" label="Customers" onImported={fetchCustomers} />
+      </div>
       <CustomerList
         data={customersList}
         fetchCustomer={fetchCustomers}

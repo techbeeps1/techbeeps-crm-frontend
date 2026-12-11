@@ -7,7 +7,7 @@ import { IconButton } from '@mui/material';
 import axios from 'axios';
 import { formatCurrency } from '../../../utils/currencyUtil';
 import { calculateCommercialTotals } from '../../../utils/moneyCalculator';
-import { getStandardTaxOptions } from '../../../utils/taxCatalog';
+import { useDynamicTaxOptions } from '../../../utils/taxCatalog';
 import { generateTargetLines, reconcilePackageLines, deriveComponentId } from '../../../utils/packageLineRebuilder';
 import { convertToTimeFormat, handleTimeToQuantity } from '../../../utils/timeUtil';
 import { getDefaultVatBasis } from '../../../utils/availableSettingsCache';
@@ -21,6 +21,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
         );
     };
 
+    const dynamicTaxOptions = useDynamicTaxOptions();
     const [templateList, setTemplate] = useState([]);
     const { register, control, watch, formState: { errors }, setValue } = useFormContext() as any;
     const initialVat = watch('offer.vat') || 'exclusive';
@@ -580,7 +581,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                                 {...register(`offer.items.${index}.btw`, { required: 'btw is required' })}
                             >
 
-                                {getStandardTaxOptions().map((tax) => (
+                                {dynamicTaxOptions.map((tax) => (
                                     <option key={tax.id} value={tax.code}>
                                         {tax.label}
                                     </option>

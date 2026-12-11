@@ -7,6 +7,7 @@ import { LiaFileInvoiceSolid } from "react-icons/lia";
 import { HiOutlineDocumentAdd } from "react-icons/hi";
 import {
   Dashboard,
+  Assessment,
   People,
   Settings,
   Notifications,
@@ -277,6 +278,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
       label: 'Profile',
       path: '/profile',
       icon: <FaUserCircle />,
+    },
+    {
+      label: 'Reports',
+      path: '/reports',
+      access: 'Dashboard',
+      icon: <Assessment />,
     },
     {
       label: 'Settings',

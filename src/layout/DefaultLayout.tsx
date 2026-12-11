@@ -1,11 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { OfflineBanner } from '../components/OfflineNoticeCard';
 
 const DefaultLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const getTimeoutMs = () => {
+      const mins = Number(localStorage.getItem('inactivityTimeoutMinutes') ?? 30);
+      return Number.isFinite(mins) && mins > 0 ? mins * 60 * 1000 : 0;
+    };
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const resetTimer = () => {
+      if (timer) clearTimeout(timer);
+      const ms = getTimeoutMs();
+      if (!ms) return;
+      timer = setTimeout(() => {
+        localStorage.removeItem('token');
+        toast.info('Session expired due to inactivity. Please sign in again.');
+        navigate('/login');
+      }, ms);
+    };
+
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    window.addEventListener('inactivity-setting-changed', resetTimer);
+    resetTimer();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+      window.removeEventListener('inactivity-setting-changed', resetTimer);
+    };
+  }, [navigate]);
 
   return (
     <div className="dark:bg-boxdark-2 dark:text-bodydark">

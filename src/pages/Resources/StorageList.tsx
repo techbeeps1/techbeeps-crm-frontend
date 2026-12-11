@@ -14,8 +14,10 @@ import StorageForm from './Froms/StorageForm';
 import LoadingForm from './Storage/LoadingForm';
 import LoadingandUnloadingForm from './Storage/LoadingandUnloadingForm';
 import FreeupStorage from './Storage/FreeupStorage';
+import StorageQrModal from './Storage/StorageQrModal';
 import ContractForm from './Storage/ContractForm';
 import RecurringBillingModal from './Storage/RecurringBillingModal';
+import CsvImportExportBar from '../../components/CsvImportExportBar';
 import { formatCurrency } from '../../utils/currencyUtil';
 import { 
     MdWarehouse, 
@@ -319,6 +321,7 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                            <CsvImportExportBar entity="storage" label="Storage Contracts" onImported={handleAllData} />
                             <div className="relative flex-1 sm:w-56">
                                 <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style={{ fontSize: 18 }} />
                                 <input
@@ -749,6 +752,26 @@ const StorageList: React.FC<any> = ({ customerId }) => {
                                             <FreeupStorage storage={selectedStaff} handler={handleAllData} />
                                         </>
                                     )}
+                                    <StorageQrModal storage={selectedStaff} />
+                                    <select
+                                        value={selectedStaff?.holderState || 'ready'}
+                                        onChange={async (e) => {
+                                            const nextState = e.target.value;
+                                            try {
+                                                await axios.post(`${apiPath}/api/storages/${selectedStaff._id}`, { holderState: nextState });
+                                                toast.success(`Holder state updated to "${nextState}"`);
+                                                handleAllData();
+                                            } catch (err: any) {
+                                                toast.error(err?.response?.data?.message || 'Failed to update holder state');
+                                            }
+                                        }}
+                                        aria-label="Holder State"
+                                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-strokedark bg-white dark:bg-meta-4 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                                    >
+                                        <option value="ready">Holder: Ready</option>
+                                        <option value="picked up">Holder: Picked Up</option>
+                                        <option value="returned">Holder: Returned</option>
+                                    </select>
                                     <StorageForm data={selectedStaff} warehouse={warehouse} handler={handleAllData} />
                                 </div>
 

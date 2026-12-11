@@ -22,13 +22,14 @@ import { apiPath } from '../../../apiPath';
 import { UserContext } from '../../UserContext';
 import NewCustomer from '../customerDetails/NewCustomer';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
-import { getStandardTaxOptions } from '../../utils/taxCatalog';
+import { useDynamicTaxOptions } from '../../utils/taxCatalog';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
 import { useIsMobile } from '../../functions/isMobile';
 
 const NewInvoice = () => {
     const { id } = useContext(UserContext) || {};
-    const navigate = useNavigate();
+    const dynamicTaxOptions = useDynamicTaxOptions();
+  const navigate = useNavigate();
     const { symbol: currencySymbol, code: currencyCode } = useCurrency();
     const isMobile = useIsMobile(768);
 
@@ -996,7 +997,7 @@ const NewInvoice = () => {
                                                              className="w-full p-2 rounded-lg border border-slate-200/80 dark:border-strokedark bg-white dark:bg-boxdark text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary"
                                                              {...register(`items.${index}.btw`)}
                                                          >
-                                                             {getStandardTaxOptions().map((tax) => (
+                                                             {dynamicTaxOptions.map((tax) => (
                                                                 <option key={tax.id} value={tax.code}>
                                                                     {tax.label}
                                                                 </option>
@@ -1147,7 +1148,7 @@ const NewInvoice = () => {
                                                         className="w-full p-2 rounded-lg border border-slate-200 dark:border-strokedark bg-white dark:bg-boxdark text-xs text-center focus:ring-2 focus:ring-primary"
                                                         {...register(`items.${index}.btw`)}
                                                     >
-                                                        {getStandardTaxOptions().map((tax) => (
+                                                        {dynamicTaxOptions.map((tax) => (
                                                             <option key={tax.id} value={tax.code}>
                                                                 {tax.label}
                                                             </option>

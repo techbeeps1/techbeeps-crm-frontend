@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { apiPath } from '../../apiPath';
+
 /**
  * EXEC-19: Unified Tax Catalogue & Discount Allocation Engine (Frontend)
  * 
@@ -142,4 +146,41 @@ export function resolveTaxCode(input: any): string {
   if (rate === 21) return 'standard_21';
   if (rate === 9) return 'reduced_9';
   return 'reverse_charge_0';
+}
+
+
+export interface DynamicTaxOption {
+  id: string;
+  code: string;
+  label: string;
+}
+
+export function useDynamicTaxOptions(): DynamicTaxOption[] {
+  const [options, setOptions] = useState<DynamicTaxOption[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const token = localStorage.getItem('token');
+    axios
+      .get(`${apiPath}/api/sale_group?type=tax`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      .then((res) => {
+        if (!mounted) return;
+        const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        setOptions(
+          list.map((t: any) => ({
+            id: t._id || t.name,
+            code: String(t.percentage ?? t.rate ?? 0),
+            label: t.name || t.title || `${t.percentage ?? 0}%`,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  return options;
 }

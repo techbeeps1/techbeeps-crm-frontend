@@ -16,7 +16,7 @@ import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 import { formatLabel } from '../../utils/labelUtil';
 import { getStandardTaxOptions, resolveTaxRate } from '../../utils/taxCatalog';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
-import { getDefaultVatBasis } from '../../utils/availableSettingsCache';
+import { getDefaultVatBasis, getAvailableSettings } from '../../utils/availableSettingsCache';
 
 const NewOffer = ({ display, job, onclose }) => {
   const { id } = useContext(UserContext);
@@ -30,6 +30,30 @@ const NewOffer = ({ display, job, onclose }) => {
   const [templateList, setTemplate] = useState([]);
   const [vatSelected, setVatSelected] = useState('exclusive');
   const [vatTouched, setVatTouched] = useState(false);
+  const [dynamicTaxes, setDynamicTaxes] = useState([]);
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    axios
+      .get(`${apiPath}/api/sale_group?type=tax`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        setDynamicTaxes(
+          list.map((t) => ({
+            id: t._id || t.name,
+            code: String(t.percentage ?? t.rate ?? 0),
+            label: t.name || t.title || `${t.percentage ?? 0}%`,
+          }))
+        );
+      })
+      .catch(() => {
+        toast.error('Failed to load Tax (VAT) rates from Settings');
+      });
+  }, []);
+
+  const taxDropdownOptions = dynamicTaxes;
 
   useEffect(() => {
     let mounted = true;
@@ -694,7 +718,7 @@ const NewOffer = ({ display, job, onclose }) => {
                     {...register(`items.${index}.btw`)}
                   >
                     <option value="">Select %</option>
-                    {getStandardTaxOptions().map((tax) => (
+                    {taxDropdownOptions.map((tax) => (
                       <option key={tax.id} value={tax.code}>
                         {tax.label}
                       </option>

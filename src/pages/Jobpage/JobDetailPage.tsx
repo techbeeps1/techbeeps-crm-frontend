@@ -23,6 +23,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import CsvImportExportBar from '../../components/CsvImportExportBar';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { toast } from 'react-toastify';
@@ -437,6 +438,9 @@ const JobDetailPage: React.FC<any> = ({ customerId, offer, invoice }) => {
 
           {/* Main Table Card Container */}
           <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark shadow-sm overflow-hidden">
+            <div className="px-4 pt-3 flex justify-end">
+              <CsvImportExportBar entity="jobs" label="Open Jobs" onImported={() => window.location.reload()} />
+            </div>
             {/* Control Bar: Search & Status Filters */}
             <div className="p-4 md:p-5 border-b border-slate-200 dark:border-strokedark flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between bg-slate-50/50 dark:bg-meta-4/30">
               {/* Search input */}

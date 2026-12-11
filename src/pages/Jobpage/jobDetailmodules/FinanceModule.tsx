@@ -18,7 +18,7 @@ import { UserContext } from '../../../UserContext';
 import AddIcon from '@mui/icons-material/Add';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCurrency, formatCurrency } from '../../../utils/currencyUtil';
-import { getStandardTaxOptions, resolveTaxRate, resolveTaxCode } from '../../../utils/taxCatalog';
+import { useDynamicTaxOptions, resolveTaxRate, resolveTaxCode } from '../../../utils/taxCatalog';
 interface FinanceModuleProps {
   data?: any;
   job?: any;
@@ -90,6 +90,7 @@ const parseBtw = (val: any): string => {
 };
 
 const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) => {
+  const dynamicTaxOptions = useDynamicTaxOptions();
   const { id: currentUserId } = (useContext(UserContext) as any) || {};
 
   // Active step in workflow - NOT selected by default, toggles on click
@@ -1167,7 +1168,7 @@ const FinanceModule: React.FC<FinanceModuleProps> = ({ data, job, onSuccess }) =
                             className="w-full min-w-[110px] h-9 py-1.5 pl-3 pr-7 rounded-xl border border-slate-300 dark:border-strokedark bg-white dark:bg-boxdark text-xs font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary shadow-xs cursor-pointer appearance-auto"
                             title="BTW Percentage"
                           >
-                            {getStandardTaxOptions().map((tax) => (
+                            {dynamicTaxOptions.map((tax) => (
                               <option key={tax.id} value={tax.code}>
                                 {tax.label}
                               </option>

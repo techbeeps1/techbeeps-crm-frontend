@@ -369,6 +369,86 @@ const AppSettings = () => {
           </div>
         </div>
 
+        {/* Planning, Field-Work, Task Timing & Auto-Logout (F-05) */}
+        <div className="bg-gray-2 dark:bg-meta-4/40 p-4 rounded-xl border border-stroke dark:border-strokedark space-y-4">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            Planning, Field-Work & Task Timing
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Planning Start Hour
+              </label>
+              <input
+                type="time"
+                defaultValue={localStorage.getItem('planningStartHour') || '08:00'}
+                onChange={(e) => localStorage.setItem('planningStartHour', e.target.value)}
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-lg border border-stroke dark:border-strokedark py-2 px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Planning End Hour
+              </label>
+              <input
+                type="time"
+                defaultValue={localStorage.getItem('planningEndHour') || '18:00'}
+                onChange={(e) => localStorage.setItem('planningEndHour', e.target.value)}
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-lg border border-stroke dark:border-strokedark py-2 px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Auto-Task Due (Days)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                defaultValue={localStorage.getItem('autoTaskDueDays') || '2'}
+                onChange={(e) => localStorage.setItem('autoTaskDueDays', e.target.value)}
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-lg border border-stroke dark:border-strokedark py-2 px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Auto-Logout (Minutes)
+              </label>
+              <select
+                defaultValue={localStorage.getItem('inactivityTimeoutMinutes') ?? '30'}
+                onChange={(e) => {
+                  localStorage.setItem('inactivityTimeoutMinutes', e.target.value);
+                  window.dispatchEvent(new Event('inactivity-setting-changed'));
+                }}
+                className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-lg border border-stroke dark:border-strokedark py-2 px-3 text-xs"
+              >
+                <option value="15">15 min</option>
+                <option value="30">30 min (Default)</option>
+                <option value="60">60 min</option>
+                <option value="0">Disabled</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-5 pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                defaultChecked={localStorage.getItem('fieldRequireSignature') !== 'false'}
+                onChange={(e) => localStorage.setItem('fieldRequireSignature', String(e.target.checked))}
+              />
+              Require Customer Signature on Field Work
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                defaultChecked={localStorage.getItem('fieldRequireKm') !== 'false'}
+                onChange={(e) => localStorage.setItem('fieldRequireKm', String(e.target.checked))}
+              />
+              Require Odometer Km on Completion
+            </label>
+          </div>
+        </div>
+
         {/* Action Button */}
         <div className="pt-3 flex justify-end">
           <button

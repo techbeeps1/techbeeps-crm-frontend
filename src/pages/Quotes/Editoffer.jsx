@@ -15,11 +15,12 @@ import Loader from '../../common/Loader';
 import SearchableClientSelect from '../../components/SearchableClientSelect';
 import { useCurrency } from '../../utils/currencyUtil';
 import { formatLabel } from '../../utils/labelUtil';
-import { getStandardTaxOptions, resolveTaxRate } from '../../utils/taxCatalog';
+import { useDynamicTaxOptions, resolveTaxRate } from '../../utils/taxCatalog';
 import { getDefaultVatBasis } from '../../utils/availableSettingsCache';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
 
 const Editoffer = ({ display, offer, onclose }) => {
+  const dynamicTaxOptions = useDynamicTaxOptions();
   const { formatCurrency } = useCurrency();
   const { id } = useContext(UserContext);
   const params = useParams();
@@ -814,7 +815,7 @@ const Editoffer = ({ display, offer, onclose }) => {
                     {...register(`items.${index}.btw`)}
                   >
                     <option value="">Select %</option>
-                    {getStandardTaxOptions().map((tax) => (
+                    {dynamicTaxOptions.map((tax) => (
                       <option key={tax.id} value={tax.code}>
                         {tax.label}
                       </option>
