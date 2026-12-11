@@ -13,23 +13,89 @@ interface CsvImportExportBarProps {
 
 const EXPECTED_HEADERS: Record<ImportEntity, string[]> = {
   customers: [
+    'customerIndex',
+    'customerType',
+    'salutation',
     'firstName',
     'lastName',
+    'gender',
     'email',
     'mobile',
-    'customerType',
+    'contact',
     'companyName',
+    'kvkNumber',
     'vatNumber',
+    'status',
+    'taal',
+    'findUs',
     'street',
     'houseNumber',
     'postcode',
     'city',
     'country',
   ],
-  leads: ['firstName', 'lastName', 'email', 'mobile', 'source', 'status', 'notes'],
-  quotes: ['customerEmail', 'title', 'status', 'total', 'vatRate', 'notes'],
-  jobs: ['customerEmail', 'date', 'status', 'loadAddress', 'unloadAddress', 'notes'],
-  storage: ['customerEmail', 'storageCode', 'storageType', 'storageStatus', 'monthlyRate', 'notes'],
+  leads: [
+    'customerType',
+    'companyName',
+    'kvkNumber',
+    'vatNumber',
+    'firstName',
+    'lastName',
+    'gender',
+    'email',
+    'mobile',
+    'postalCode',
+    'houseNumber',
+    'city',
+    'source',
+    'language',
+    'status',
+    'notes',
+  ],
+  quotes: [
+    'quoteIndex',
+    'customerEmail',
+    'reference',
+    'status',
+    'subTotal',
+    'discount',
+    'total',
+    'btw',
+    'vat',
+    'date',
+    'expireDate',
+    'payment',
+    'paid',
+    'notes',
+  ],
+  jobs: [
+    'jobIndex',
+    'customerEmail',
+    'date',
+    'status',
+    'loadAddress',
+    'unloadAddress',
+    'hasElevator',
+    'unloadElevator',
+    'colliCount',
+    'notes',
+  ],
+  storage: [
+    'customerEmail',
+    'storageCode',
+    'storageType',
+    'cubicMeter',
+    'storageStatus',
+    'percentageFill',
+    'price',
+    'invoicingPeriod',
+    'invoicingStartDate',
+    'vatPercentage',
+    'includingVat',
+    'invoiceReference',
+    'holderState',
+    'notes',
+  ],
 };
 
 const parseCsvLine = (line: string): string[] => {
@@ -60,12 +126,15 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [fileName, setFileName] = useState('');
+  const [updateExisting, setUpdateExisting] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [summary, setSummary] = useState<{
     dryRun: boolean;
     wouldImport: number;
+    wouldUpdate: number;
     imported: number;
+    updated: number;
     duplicates: number;
     errors: { row: number; reason: string }[];
   } | null>(null);
@@ -139,7 +208,9 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
     setProgress({ current: 0, total: totalBatches });
 
     let wouldImport = 0;
+    let wouldUpdate = 0;
     let imported = 0;
+    let updated = 0;
     let duplicates = 0;
     const errors: { row: number; reason: string }[] = [];
 
@@ -150,20 +221,27 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
         const slice = rows.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
         const res = await axios.post(
           `${apiPath}/api/import/${entity}/batch`,
-          { rows: slice, dryRun, startRowIndex: b * BATCH_SIZE + 2 },
+          { rows: slice, dryRun, updateExisting, startRowIndex: b * BATCH_SIZE + 2 },
           { headers }
         );
         wouldImport += res.data?.wouldImport || 0;
+        wouldUpdate += res.data?.wouldUpdate || 0;
         imported += res.data?.imported || 0;
+        updated += res.data?.updated || 0;
         duplicates += res.data?.duplicates || 0;
         if (Array.isArray(res.data?.errors)) {
           errors.push(...res.data.errors);
         }
         setProgress({ current: b + 1, total: totalBatches });
       }
-      setSummary({ dryRun, wouldImport, imported, duplicates, errors });
-      toast.success(dryRun ? 'Dry Run completed!' : 'Import completed!');
+      setSummary({ dryRun, wouldImport, wouldUpdate, imported, updated, duplicates, errors });
+      toast.success(
+        dryRun
+          ? `Dry Run done: ${wouldImport} new, ${wouldUpdate} update, ${duplicates} duplicate(s)`
+          : `Import done: ${imported} imported, ${updated} updated, ${duplicates} skipped`
+      );
       if (!dryRun && onImported) onImported();
+      if (!dryRun && errors.length === 0) setOpen(false);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Import failed');
     } finally {
@@ -241,6 +319,15 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
               )}
             </div>
 
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={updateExisting}
+                onChange={(e) => setUpdateExisting(e.target.checked)}
+              />
+              <span>Update existing records if already present (fills missing/new details)</span>
+            </label>
+
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -267,9 +354,15 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {summary.dryRun ? (
-                    <span className="text-emerald-600 font-semibold">Would Import: {summary.wouldImport}</span>
+                    <>
+                      <span className="text-emerald-600 font-semibold">Would Import: {summary.wouldImport}</span>
+                      <span className="text-blue-600 font-semibold">Would Update: {summary.wouldUpdate}</span>
+                    </>
                   ) : (
-                    <span className="text-emerald-600 font-semibold">Imported: {summary.imported}</span>
+                    <>
+                      <span className="text-emerald-600 font-semibold">Imported: {summary.imported}</span>
+                      <span className="text-blue-600 font-semibold">Updated: {summary.updated}</span>
+                    </>
                   )}
                   <span className="text-amber-600 font-semibold">Duplicates: {summary.duplicates}</span>
                   <span className="text-rose-600 font-semibold">Errors: {summary.errors.length}</span>
