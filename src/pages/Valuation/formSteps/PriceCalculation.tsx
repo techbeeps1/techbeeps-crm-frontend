@@ -35,6 +35,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
     const [totalPrice, setTotalPrice] = useState<any>(0);
     const [engineV3Price, setEngineV3Price] = useState<number | null>(null);
     const [useEngineV3Primary, setUseEngineV3Primary] = useState<boolean>(true);
+    const [specialsCatalog, setSpecialsCatalog] = useState<any[]>([]);
     const priceAgreement = watch("priceAgree");
     const lastAddressKey = useRef<string>('');
     const routeRequestId = useRef<number>(0);
@@ -48,6 +49,14 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 }
             })
             .catch((err) => console.error("Error loading settings in PriceCalculation:", err));
+        axios.get(`${apiPath}/api/pricing-v3/settings`)
+            .then((res) => {
+                const list = res.data?.settings?.specials;
+                if (isMounted && Array.isArray(list)) {
+                    setSpecialsCatalog(list);
+                }
+            })
+            .catch((err) => console.warn("Could not load pricing-v3 specials catalog:", err));
         return () => {
             isMounted = false;
         };
@@ -249,7 +258,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         startCoords: [number, number],
         endCoords: [number, number],
         waypoints: [number, number][] = [],
-    ): Promise<RouteCalculationResult & { detourKm?: number; detourMinutes?: number }> => {
+    ): Promise<RouteCalculationResult & { detourKm?: number; detourMinutes?: number; directDistanceKm?: number; directDurationMinutes?: number }> => {
         let backendError = '';
 
         // Tier 1: Backend Driving Directions Proxy (OpenRouteService + OSRM)
@@ -265,6 +274,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                     durationHours: res.data.durationHours || 0,
                     detourKm: Number(res.data.detourKm || 0),
                     detourMinutes: Number(res.data.detourMinutes || 0),
+                    directDistanceKm: res.data.directDistanceKm !== undefined ? Number(res.data.directDistanceKm) : res.data.distanceKm,
+                    directDurationMinutes: res.data.directDurationMinutes !== undefined ? Number(res.data.directDurationMinutes) : Math.round((res.data.durationHours || 0) * 60),
                     source: res.data.source || 'ORS',
                     isFallback: Boolean(res.data.isFallback),
                     status: res.data.status || 'CONFIRMED_ROAD',
@@ -284,6 +295,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 const route = res.data.routes[0];
                 let detourKm = 0;
                 let detourMinutes = 0;
+                let directDistanceKm = route.distance / 1000;
+                let directDurationMinutes = Math.round(route.duration / 60);
                 if (waypoints.length > 0) {
                     const directRes = await axios.get(
                         `https://router.project-osrm.org/route/v1/driving/${startCoords[0]},${startCoords[1]};${endCoords[0]},${endCoords[1]}?overview=false`,
@@ -291,6 +304,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                     );
                     const directRoute = directRes.data?.routes?.[0];
                     if (directRoute) {
+                        directDistanceKm = directRoute.distance / 1000;
+                        directDurationMinutes = Math.round(directRoute.duration / 60);
                         detourKm = Math.max(0, (route.distance - directRoute.distance) / 1000);
                         detourMinutes = Math.max(0, Math.round((route.duration - directRoute.duration) / 60));
                     }
@@ -300,6 +315,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                     durationHours: route.duration / 3600,
                     detourKm,
                     detourMinutes,
+                    directDistanceKm,
+                    directDurationMinutes,
                     source: 'OSRM',
                     isFallback: false,
                     status: 'CONFIRMED_ROAD',
@@ -394,6 +411,13 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                     detourMinutes: st && (st.city || st.postcode || st.street) ? perStopMin : 0,
                 }));
                 setValue('extraStops', updatedStops, { shouldDirty: true });
+                setValue('relocation.directDistanceKm', Number((route.directDistanceKm ?? Math.max(0, route.distanceKm - (route.detourKm || 0))).toFixed(2)), { shouldDirty: true });
+                setValue('relocation.directDurationMinutes', Number(route.directDurationMinutes ?? Math.max(0, Math.round(route.durationHours * 60) - (route.detourMinutes || 0))), { shouldDirty: true });
+                setValue('relocation.routeIncludesDetour', true, { shouldDirty: true });
+            } else {
+                setValue('relocation.directDistanceKm', Number(route.distanceKm.toFixed(2)), { shouldDirty: true });
+                setValue('relocation.directDurationMinutes', Math.round(route.durationHours * 60), { shouldDirty: true });
+                setValue('relocation.routeIncludesDetour', false, { shouldDirty: true });
             }
             lastAddressKey.current = addressKey;
             setRouteError(null);
@@ -694,7 +718,7 @@ useEffect(() => {
                             type="button"
                             onClick={() => {
                                 const cur = Array.isArray(watch('extraStops')) ? watch('extraStops') : [];
-                                setValue('extraStops', [...cur, { postcode: '', city: '', m3: 5, floor: 0, hasElevator: false, costs: 0, detourKm: 0, detourMinutes: 0 }], { shouldDirty: true });
+                                setValue('extraStops', [...cur, { type: 'unload', postcode: '', city: '', m3: 5, floor: 0, hasElevator: false, walkingDistance: 0, parkingDifficult: false, narrowStairs: false, costs: 0, detourKm: 0, detourMinutes: 0 }], { shouldDirty: true });
                             }}
                             className="rounded bg-slate-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700"
                         >
@@ -712,81 +736,279 @@ useEffect(() => {
                         )}
                     </div>
                 </div>
-                {Array.isArray(watch('extraStops')) && watch('extraStops').map((stop: any, idx: number) => (
-                    <div key={idx} className="mt-2 grid grid-cols-2 sm:grid-cols-7 gap-2 items-center bg-white p-2 rounded border border-slate-200 text-xs">
-                        <input
-                            type="text"
-                            placeholder="Postcode"
-                            value={stop?.postcode || ''}
-                            onChange={(e) => {
-                                const cur = [...(watch('extraStops') || [])];
-                                cur[idx] = { ...cur[idx], postcode: e.target.value };
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="p-1.5 border rounded"
-                        />
-                        <input
-                            type="text"
-                            placeholder="City"
-                            value={stop?.city || ''}
-                            onChange={(e) => {
-                                const cur = [...(watch('extraStops') || [])];
-                                cur[idx] = { ...cur[idx], city: e.target.value };
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="p-1.5 border rounded"
-                        />
-                        <input
-                            type="number"
-                            min={0}
-                            placeholder="m³"
-                            value={stop?.m3 ?? 5}
-                            onChange={(e) => {
-                                const cur = [...(watch('extraStops') || [])];
-                                cur[idx] = { ...cur[idx], m3: Number(e.target.value) || 0 };
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="p-1.5 border rounded"
-                        />
-                        <input
-                            type="number"
-                            min={0}
-                            placeholder="Floor"
-                            value={stop?.floor ?? 0}
-                            onChange={(e) => {
-                                const cur = [...(watch('extraStops') || [])];
-                                cur[idx] = { ...cur[idx], floor: Number(e.target.value) || 0 };
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="p-1.5 border rounded"
-                        />
-                        <input
-                            type="number"
-                            min={0}
-                            placeholder="Costs €"
-                            value={stop?.costs ?? 0}
-                            onChange={(e) => {
-                                const cur = [...(watch('extraStops') || [])];
-                                cur[idx] = { ...cur[idx], costs: Number(e.target.value) || 0 };
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="p-1.5 border rounded"
-                        />
-                        <div className="text-slate-600 font-medium">
-                            Detour: {stop?.detourKm || 0} km / {stop?.detourMinutes || 0} min
+                {Array.isArray(watch('extraStops')) && watch('extraStops').map((stop: any, idx: number) => {
+                    const updateStopField = (patch: Record<string, any>) => {
+                        const cur = [...(watch('extraStops') || [])];
+                        cur[idx] = { ...cur[idx], ...patch };
+                        setValue('extraStops', cur, { shouldDirty: true });
+                    };
+                    const stopType = stop?.type === 'load' || stop?.soort === 'laad' ? 'load' : 'unload';
+                    return (
+                        <div key={idx} className="mt-2 bg-white p-2.5 rounded border border-slate-200 text-xs space-y-2">
+                            <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 items-center">
+                                <select
+                                    aria-label={`Extra Stop ${idx + 1} Type`}
+                                    value={stopType}
+                                    onChange={(e) => updateStopField({ type: e.target.value, soort: e.target.value === 'load' ? 'laad' : 'los' })}
+                                    className="p-1.5 border rounded bg-white"
+                                >
+                                    <option value="unload">Unload Stop</option>
+                                    <option value="load">Load Stop</option>
+                                </select>
+                                <input
+                                    type="text"
+                                    placeholder="Postcode"
+                                    aria-label={`Extra Stop ${idx + 1} Postcode`}
+                                    value={stop?.postcode || ''}
+                                    onChange={(e) => updateStopField({ postcode: e.target.value })}
+                                    className="p-1.5 border rounded"
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="City"
+                                    aria-label={`Extra Stop ${idx + 1} City`}
+                                    value={stop?.city || ''}
+                                    onChange={(e) => updateStopField({ city: e.target.value })}
+                                    className="p-1.5 border rounded"
+                                />
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500">m³</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        placeholder="m³"
+                                        aria-label={`Extra Stop ${idx + 1} Volume m3`}
+                                        value={stop?.m3 ?? 5}
+                                        onChange={(e) => updateStopField({ m3: Number(e.target.value) || 0 })}
+                                        className="w-full p-1.5 border rounded"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500">Floor</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        placeholder="Floor"
+                                        aria-label={`Extra Stop ${idx + 1} Floor`}
+                                        value={stop?.floor ?? 0}
+                                        onChange={(e) => updateStopField({ floor: Number(e.target.value) || 0 })}
+                                        className="w-full p-1.5 border rounded"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500">€</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        placeholder="Parking / Costs €"
+                                        aria-label={`Extra Stop ${idx + 1} Costs EUR`}
+                                        value={stop?.costs ?? 0}
+                                        onChange={(e) => updateStopField({ costs: Number(e.target.value) || 0 })}
+                                        className="w-full p-1.5 border rounded"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const cur = (watch('extraStops') || []).filter((_: any, i: number) => i !== idx);
+                                        setValue('extraStops', cur, { shouldDirty: true });
+                                        if (cur.length === 0 && watch('relocation.routeIncludesDetour')) {
+                                            const dKm = Number(watch('relocation.directDistanceKm') || 0);
+                                            const dMin = Number(watch('relocation.directDurationMinutes') || 0);
+                                            setValue('relocation.routeIncludesDetour', false, { shouldDirty: true });
+                                            if (dKm > 0) setValue('relocation.distance', dKm.toFixed(2), { shouldDirty: true });
+                                            if (dMin > 0) setValue('relocation.travelTime', (dMin / 60).toFixed(2), { shouldDirty: true });
+                                        }
+                                    }}
+                                    className="text-red-600 font-semibold hover:underline text-right"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center pt-1 border-t border-slate-100">
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500 whitespace-nowrap">Detour km</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`Extra Stop ${idx + 1} Detour km`}
+                                        value={stop?.detourKm ?? 0}
+                                        onChange={(e) => updateStopField({ detourKm: Number(e.target.value) || 0 })}
+                                        className="w-full p-1 border rounded"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500 whitespace-nowrap">Detour min</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`Extra Stop ${idx + 1} Detour minutes`}
+                                        value={stop?.detourMinutes ?? 0}
+                                        onChange={(e) => updateStopField({ detourMinutes: Number(e.target.value) || 0 })}
+                                        className="w-full p-1 border rounded"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1">
+                                    <span className="text-slate-500 whitespace-nowrap">Walk m</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`Extra Stop ${idx + 1} Walking distance m`}
+                                        value={stop?.walkingDistance ?? 0}
+                                        onChange={(e) => updateStopField({ walkingDistance: Number(e.target.value) || 0 })}
+                                        className="w-full p-1 border rounded"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(stop?.hasElevator)}
+                                        onChange={(e) => updateStopField({ hasElevator: e.target.checked })}
+                                    />
+                                    <span>Elevator</span>
+                                </label>
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(stop?.parkingDifficult)}
+                                        onChange={(e) => updateStopField({ parkingDifficult: e.target.checked })}
+                                    />
+                                    <span>Diff. Parking</span>
+                                </label>
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(stop?.narrowStairs)}
+                                        onChange={(e) => updateStopField({ narrowStairs: e.target.checked })}
+                                    />
+                                    <span>Narrow Stairs</span>
+                                </label>
+                            </div>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const cur = (watch('extraStops') || []).filter((_: any, i: number) => i !== idx);
-                                setValue('extraStops', cur, { shouldDirty: true });
-                            }}
-                            className="text-red-600 font-semibold hover:underline"
-                        >
-                            Remove
-                        </button>
+                    );
+                })}
+            </div>
+            {specialsCatalog.length > 0 && (
+                <div className="my-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                        <span className="text-sm font-semibold text-slate-800">
+                            Special Items (Heavy / Minimum Crew Requirements)
+                        </span>
                     </div>
-                ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {specialsCatalog.map((item: any) => {
+                            const selectedSpecials: any[] = Array.isArray(watch('specials')) ? watch('specials') : [];
+                            const existing = selectedSpecials.find((s: any) => s?.id === item.id);
+                            const qty = Number(existing?.n || 0);
+                            const setSpecialQty = (nextQty: number) => {
+                                const clamped = Math.max(0, Math.floor(nextQty || 0));
+                                const filtered = selectedSpecials.filter((s: any) => s?.id !== item.id);
+                                const nextList = clamped > 0 ? [...filtered, { id: item.id, n: clamped }] : filtered;
+                                setValue('specials', nextList, { shouldDirty: true });
+                            };
+                            return (
+                                <div key={item.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-2 text-xs">
+                                    <div>
+                                        <div className="font-semibold text-slate-800">{item.naam || item.id}</div>
+                                        <div className="text-[11px] text-slate-500">
+                                            Min crew: {item.min_ploeg || 2} • {item.manuren || 0}h
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`${item.naam || item.id} quantity`}
+                                        value={qty}
+                                        onChange={(e) => setSpecialQty(Number(e.target.value))}
+                                        className="w-16 rounded border border-slate-300 px-2 py-1 text-center font-medium"
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+            <div className="my-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-800">
+                        Time Windows &amp; Overnight Schedule
+                    </span>
+                    <label className="flex items-center gap-2 text-xs text-slate-700">
+                        <span className="font-medium">Overnight Stay:</span>
+                        <select
+                            aria-label="Overnight Stay Mode"
+                            value={watch('overnachten') || 'auto'}
+                            onChange={(e) => setValue('overnachten', e.target.value, { shouldDirty: true })}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                        >
+                            <option value="auto">Automatic (Recommended)</option>
+                            <option value="ja">Yes (Overnight Stay)</option>
+                            <option value="nee">No (Return Every Day)</option>
+                        </select>
+                    </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="rounded border border-slate-200 bg-white p-2.5">
+                        <div className="mb-1.5 font-semibold text-slate-700">Loading Window</div>
+                        <div className="flex items-center gap-1.5">
+                            <input
+                                type="time"
+                                aria-label="Loading window from"
+                                value={watch('venster.laden.van') || ''}
+                                onChange={(e) => setValue('venster.laden.van', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                            <span className="text-slate-400">–</span>
+                            <input
+                                type="time"
+                                aria-label="Loading window to"
+                                value={watch('venster.laden.tot') || ''}
+                                onChange={(e) => setValue('venster.laden.tot', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                        </div>
+                    </div>
+                    <div className="rounded border border-slate-200 bg-white p-2.5">
+                        <div className="mb-1.5 font-semibold text-slate-700">Unloading Window</div>
+                        <div className="flex items-center gap-1.5">
+                            <input
+                                type="time"
+                                aria-label="Unloading window from"
+                                value={watch('venster.lossen.van') || ''}
+                                onChange={(e) => setValue('venster.lossen.van', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                            <span className="text-slate-400">–</span>
+                            <input
+                                type="time"
+                                aria-label="Unloading window to"
+                                value={watch('venster.lossen.tot') || ''}
+                                onChange={(e) => setValue('venster.lossen.tot', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                        </div>
+                    </div>
+                    <div className="rounded border border-slate-200 bg-white p-2.5">
+                        <div className="mb-1.5 font-semibold text-slate-700">Working Day Window</div>
+                        <div className="flex items-center gap-1.5">
+                            <input
+                                type="time"
+                                aria-label="Working day window from"
+                                value={watch('venster.dag.van') || ''}
+                                onChange={(e) => setValue('venster.dag.van', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                            <span className="text-slate-400">–</span>
+                            <input
+                                type="time"
+                                aria-label="Working day window to"
+                                value={watch('venster.dag.tot') || ''}
+                                onChange={(e) => setValue('venster.dag.tot', e.target.value, { shouldDirty: true })}
+                                className="w-full rounded border border-slate-300 px-2 py-1"
+                            />
+                        </div>
+                    </div>
+                </div>
             </div>
             <PricingV3AdviceWidget
                 isMovingLiftSelected={isMovingLiftSelected}

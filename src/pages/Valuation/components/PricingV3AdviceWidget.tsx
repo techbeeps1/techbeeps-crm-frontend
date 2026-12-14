@@ -36,6 +36,9 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
   const rawRelocHours = Number(watch('relocation.travelTime') || 0);
   const formRouteMin = Number(rawRelocHours > 0 ? Math.round(rawRelocHours * 60) : (watch('travelTime') || routeMinutes || 45));
   const formRouteKm = Number(watch('relocation.distance') || watch('distance') || routeKm || 30);
+  const routeIncludesDetour = Boolean(watch('relocation.routeIncludesDetour'));
+  const directDistKm = Number(watch('relocation.directDistanceKm') || 0);
+  const directDurMin = Number(watch('relocation.directDurationMinutes') || 0);
   const rawCustType = String(watch('customerType') || watch('customerDetails.customerType') || '').toLowerCase();
   const formProfile = rawCustType === 'business' || rawCustType === 'zakelijk' ? 'zak' : 'part';
 
@@ -53,17 +56,40 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
   const rawExtraStops = watch('extraStops');
   const extraStopsList = Array.isArray(rawExtraStops)
     ? rawExtraStops.map((st: any) => ({
+        naam: [st?.postcode, st?.city].filter(Boolean).join(' ') || st?.naam || 'Extra Stop',
+        soort: st?.type === 'load' || st?.soort === 'laad' ? 'laad' : 'los',
         m3: Number(st?.m3 || 0),
         trap: parseFloorNum(st?.floor ?? st?.trap),
-        lift: st?.hasElevator ? 'inpandig' : 'geen',
-        loop: Number(st?.walkingDistance || st?.loop || 0),
+        lift: st?.hasElevator ? 'inpandig' : (st?.lift || 'geen'),
+        loop: Number(st?.walkingDistance ?? st?.loop ?? 0),
         parkeer: Boolean(st?.parkingDifficult || st?.parkeer),
         smal: Boolean(st?.narrowStairs || st?.smal),
-        detour_km: Number(st?.detourKm || st?.detour_km || 0),
-        detour_min: Number(st?.detourMinutes || st?.detour_min || 0),
-        kosten: Number(st?.costs || st?.kosten || 0),
+        omrij_min: Number(st?.detourMinutes ?? st?.detour_min ?? st?.omrij_min ?? 0),
+        omrij_km: Number(st?.detourKm ?? st?.detour_km ?? st?.omrij_km ?? 0),
+        kosten: Number(st?.costs ?? st?.kosten ?? 0),
       }))
     : [];
+  const baseRouteMin = (routeIncludesDetour && extraStopsList.length > 0 && directDurMin > 0)
+    ? directDurMin
+    : formRouteMin;
+  const baseRouteKm = (routeIncludesDetour && extraStopsList.length > 0 && directDistKm > 0)
+    ? directDistKm
+    : formRouteKm;
+
+  const rawSpecials = watch('specials');
+  const specialsList = Array.isArray(rawSpecials)
+    ? rawSpecials
+        .filter((s: any) => s?.id && Number(s?.n) > 0)
+        .map((s: any) => ({ id: String(s.id), n: Number(s.n) }))
+    : [];
+
+  const loadWindowFrom = String(watch('venster.laden.van') || '');
+  const loadWindowTo = String(watch('venster.laden.tot') || '');
+  const unloadWindowFrom = String(watch('venster.lossen.van') || '');
+  const unloadWindowTo = String(watch('venster.lossen.tot') || '');
+  const dayWindowFrom = String(watch('venster.dag.van') || '');
+  const dayWindowTo = String(watch('venster.dag.tot') || '');
+  const overnightMode = String(watch('overnachten') || 'auto');
 
   const packBoxes = Number(watch('packing.quantity') || 0);
   const unpackBoxes = Number(watch('unpacking.quantity') || 0);
@@ -95,8 +121,8 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         ploeg: Math.max(1, Math.round(formCrew)),
         wagen: formTruck || 'bak',
         wagens: Math.max(1, Math.round(formTrucksCount)),
-        route_min: Math.max(0, formRouteMin),
-        route_km: Math.max(0, formRouteKm),
+        route_min: Math.max(0, baseRouteMin),
+        route_km: Math.max(0, baseRouteKm),
         laad: {
           trap: loadFloor,
           lift: loadLift ? 'inpandig' : 'geen',
@@ -123,7 +149,15 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         land_naar: landNaar,
         profiel: formProfile,
         taxatie: 'video',
-        extra_stops: extraStopsList,
+        stops: extraStopsList,
+        extra_stops: 0,
+        specials: specialsList,
+        overnachten: overnightMode,
+        venster: {
+          laden: { van: loadWindowFrom, tot: loadWindowTo },
+          lossen: { van: unloadWindowFrom, tot: unloadWindowTo },
+          dag: { van: dayWindowFrom, tot: dayWindowTo },
+        },
       };
 
       try {
@@ -150,11 +184,13 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
   }, [
-    formVolume, formCrew, formTruck, formTrucksCount, formRouteMin, formRouteKm, formProfile,
+    formVolume, formCrew, formTruck, formTrucksCount, baseRouteMin, baseRouteKm, formProfile,
     loadFloor, loadLift, loadLoop, loadParkeer, loadSmal,
     unloadFloor, unloadLift, unloadLoop, unloadParkeer, unloadSmal,
     packBoxes, unpackBoxes, liftEnabled, liftHours, insuredVal, certEnabled, timingType, isRush, landVan, landNaar,
+    loadWindowFrom, loadWindowTo, unloadWindowFrom, unloadWindowTo, dayWindowFrom, dayWindowTo, overnightMode,
     JSON.stringify(extraStopsList),
+    JSON.stringify(specialsList),
   ]);
 
   const handleApplyRecommended = () => {
