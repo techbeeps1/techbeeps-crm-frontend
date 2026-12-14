@@ -316,6 +316,26 @@ const DeclarationsTab = () => {
     e.preventDefault();
     if (!targetDeclaration) return;
 
+    if (
+      (targetDeclaration.status === 'Paid' && actionType !== 'Paid') ||
+      (targetDeclaration.status === 'Approved' && actionType !== 'Paid' && actionType !== 'Approved')
+    ) {
+      toast.error(`Audit lock: ${targetDeclaration.status} declarations cannot be reverted to ${actionType}.`);
+      return;
+    }
+    if ((actionType === 'Approved' || actionType === 'Paid') && isOwnDeclaration(targetDeclaration)) {
+      toast.error('Four-eyes rule: You cannot approve or pay your own expense declaration.');
+      return;
+    }
+    const effectiveAmount =
+      actionType === 'Approved' && approvedAmountInput !== ''
+        ? parseFloat(approvedAmountInput) || 0
+        : Number(targetDeclaration.amount || 0);
+    if ((actionType === 'Approved' || actionType === 'Paid') && effectiveAmount > RECEIPT_THRESHOLD && !hasDeclarationReceipt(targetDeclaration)) {
+      toast.error(`A receipt is required before approving claims above €${RECEIPT_THRESHOLD}.`);
+      return;
+    }
+
     setProcessingAction(true);
     try {
       const token = localStorage.getItem('token');
@@ -1103,6 +1123,15 @@ const DeclarationsTab = () => {
             </div>
 
             {/* Status Selector Grid (5 Statuses) */}
+            {(() => {
+              const isPostApprovalLocked =
+                targetDeclaration?.status === 'Approved' || targetDeclaration?.status === 'Paid';
+              const isPaidLocked = targetDeclaration?.status === 'Paid';
+              const ownClaim = isOwnDeclaration(targetDeclaration);
+              const missingReceipt =
+                Number(targetDeclaration?.amount || 0) > RECEIPT_THRESHOLD &&
+                !hasDeclarationReceipt(targetDeclaration);
+              return (
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
                 Select Target Status
@@ -1111,13 +1140,17 @@ const DeclarationsTab = () => {
                 {/* 1. Pending */}
                 <button
                   type="button"
+                  disabled={isPostApprovalLocked}
+                  title={isPostApprovalLocked ? `Audit lock: ${targetDeclaration?.status} declarations cannot be reverted` : 'Revert to Pending'}
                   onClick={() => {
-                    setActionType('Pending');
+                    if (!isPostApprovalLocked) setActionType('Pending');
                   }}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    actionType === 'Pending'
-                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/30 font-bold shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    isPostApprovalLocked
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                      : actionType === 'Pending'
+                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/30 font-bold shadow-xs cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                   }`}
                 >
                   <FiClock
@@ -1132,16 +1165,29 @@ const DeclarationsTab = () => {
                 {/* 2. Approved */}
                 <button
                   type="button"
+                  disabled={isPaidLocked || ownClaim || missingReceipt}
+                  title={
+                    ownClaim
+                      ? 'Four-eyes rule: You cannot approve your own claim'
+                      : missingReceipt
+                      ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                      : isPaidLocked
+                      ? 'Audit lock: Paid declaration cannot be reverted'
+                      : 'Approve Claim'
+                  }
                   onClick={() => {
+                    if (isPaidLocked || ownClaim || missingReceipt) return;
                     setActionType('Approved');
                     if (!approvedAmountInput && targetDeclaration?.amount) {
                       setApprovedAmountInput(String(targetDeclaration.amount));
                     }
                   }}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    actionType === 'Approved'
-                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30 font-bold shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    isPaidLocked || ownClaim || missingReceipt
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                      : actionType === 'Approved'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30 font-bold shadow-xs cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                   }`}
                 >
                   <FiCheckCircle
@@ -1156,7 +1202,16 @@ const DeclarationsTab = () => {
                 {/* 3. Paid */}
                 <button
                   type="button"
+                  disabled={ownClaim || missingReceipt}
+                  title={
+                    ownClaim
+                      ? 'Four-eyes rule: You cannot mark your own claim as paid'
+                      : missingReceipt
+                      ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                      : 'Mark as Paid'
+                  }
                   onClick={() => {
+                    if (ownClaim || missingReceipt) return;
                     setActionType('Paid');
                     if (!paymentReferenceInput) {
                       setPaymentReferenceInput(
@@ -1165,10 +1220,12 @@ const DeclarationsTab = () => {
                       );
                     }
                   }}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    actionType === 'Paid'
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/30 font-bold shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    ownClaim || missingReceipt
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                      : actionType === 'Paid'
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/30 font-bold shadow-xs cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                   }`}
                 >
                   <FiCreditCard
@@ -1183,13 +1240,17 @@ const DeclarationsTab = () => {
                 {/* 4. Rejected */}
                 <button
                   type="button"
+                  disabled={isPostApprovalLocked}
+                  title={isPostApprovalLocked ? `Audit lock: ${targetDeclaration?.status} declarations cannot be rejected` : 'Reject Claim'}
                   onClick={() => {
-                    setActionType('Rejected');
+                    if (!isPostApprovalLocked) setActionType('Rejected');
                   }}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    actionType === 'Rejected'
-                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/30 font-bold shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    isPostApprovalLocked
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                      : actionType === 'Rejected'
+                      ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/30 font-bold shadow-xs cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                   }`}
                 >
                   <FiXCircle
@@ -1204,13 +1265,17 @@ const DeclarationsTab = () => {
                 {/* 5. Cancelled */}
                 <button
                   type="button"
+                  disabled={isPostApprovalLocked}
+                  title={isPostApprovalLocked ? `Audit lock: ${targetDeclaration?.status} declarations cannot be cancelled` : 'Cancel Claim'}
                   onClick={() => {
-                    setActionType('Cancelled');
+                    if (!isPostApprovalLocked) setActionType('Cancelled');
                   }}
-                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    actionType === 'Cancelled'
-                      ? 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 ring-2 ring-slate-500/30 font-bold shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                  className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    isPostApprovalLocked
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                      : actionType === 'Cancelled'
+                      ? 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 ring-2 ring-slate-500/30 font-bold shadow-xs cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                   }`}
                 >
                   <FiX
@@ -1225,6 +1290,8 @@ const DeclarationsTab = () => {
                 </button>
               </div>
             </div>
+              );
+            })()}
 
             {/* Context Notice / Extra Fields */}
             {actionType === 'Pending' && (

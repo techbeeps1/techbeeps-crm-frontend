@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { confirmAction } from '../../components/common/ConfirmDialogHost';
+import { UserContext } from '../../UserContext';
 import {
   FiUser,
   FiMail,
@@ -139,6 +140,21 @@ const MONTH_NAMES = [
 
 const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licenses, countries }) => {
   const { symbol: currencySymbol } = useCurrency();
+  const { userData, id: contextUserId } = useContext(UserContext) || {};
+  const currentUserId = contextUserId || userData?._id || localStorage.getItem('userId') || '';
+  const RECEIPT_THRESHOLD = 25;
+
+  const isOwnDeclaration = (decl) => {
+    if (!currentUserId || !decl) return false;
+    const empId = decl.employeeId?._id || decl.employeeId || '';
+    const subId = decl.submittedBy?._id || decl.submittedBy || '';
+    return String(empId) === String(currentUserId) || (subId && String(subId) === String(currentUserId));
+  };
+
+  const hasDeclarationReceipt = (decl) =>
+    Boolean(decl?.receiptUrl && String(decl.receiptUrl).trim()) ||
+    (Array.isArray(decl?.items) && decl.items.some((it) => it?.receiptUrl));
+
   const [tabIndex, setTabIndex] = useState('colleague');
 
   // Role Access Management State
@@ -304,6 +320,18 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
   }, [tabIndex, staffId]);
 
   const openStatusModal = (decl, defaultStatus = null) => {
+    if ((defaultStatus === 'Approved' || defaultStatus === 'Paid') && isOwnDeclaration(decl)) {
+      toast.error('Four-eyes rule: You cannot approve or pay your own expense declaration.');
+      return;
+    }
+    if (
+      (defaultStatus === 'Approved' || defaultStatus === 'Paid') &&
+      Number(decl?.amount || 0) > RECEIPT_THRESHOLD &&
+      !hasDeclarationReceipt(decl)
+    ) {
+      toast.error(`A receipt is required before approving claims above €${RECEIPT_THRESHOLD}.`);
+      return;
+    }
     setStatusTargetDecl(decl);
     setTargetStatusType(defaultStatus || decl?.status || 'Pending');
     setStatusComment(decl?.reviewerComment || '');
@@ -317,6 +345,30 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
   const handleSaveStatusModal = async (e) => {
     e.preventDefault();
     if (!statusTargetDecl) return;
+
+    if (
+      (statusTargetDecl.status === 'Paid' && targetStatusType !== 'Paid') ||
+      (statusTargetDecl.status === 'Approved' && targetStatusType !== 'Paid' && targetStatusType !== 'Approved')
+    ) {
+      toast.error(`Audit lock: ${statusTargetDecl.status} declarations cannot be reverted to ${targetStatusType}.`);
+      return;
+    }
+    if ((targetStatusType === 'Approved' || targetStatusType === 'Paid') && isOwnDeclaration(statusTargetDecl)) {
+      toast.error('Four-eyes rule: You cannot approve or pay your own expense declaration.');
+      return;
+    }
+    const effectiveAmount =
+      targetStatusType === 'Approved' && approvedAmountVal !== ''
+        ? parseFloat(approvedAmountVal) || 0
+        : Number(statusTargetDecl.amount || 0);
+    if (
+      (targetStatusType === 'Approved' || targetStatusType === 'Paid') &&
+      effectiveAmount > RECEIPT_THRESHOLD &&
+      !hasDeclarationReceipt(statusTargetDecl)
+    ) {
+      toast.error(`A receipt is required before approving claims above €${RECEIPT_THRESHOLD}.`);
+      return;
+    }
 
     setSavingStatus(true);
     try {
@@ -1716,13 +1768,28 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             <div className="flex items-center justify-center gap-1">
-                              {d.status === 'Pending' && (
+                              {d.status === 'Pending' && (() => {
+                                const ownClaim = isOwnDeclaration(d);
+                                const missingReceipt =
+                                  Number(d?.amount || 0) > RECEIPT_THRESHOLD && !hasDeclarationReceipt(d);
+                                const approveDisabled = ownClaim || missingReceipt;
+                                const approveTitle = ownClaim
+                                  ? 'Four-eyes rule: You cannot approve your own claim'
+                                  : missingReceipt
+                                  ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                                  : 'Approve';
+                                return (
                                 <>
                                   <button
                                     type="button"
+                                    disabled={approveDisabled}
                                     onClick={() => openStatusModal(d, 'Approved')}
-                                    className="p-1 rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 cursor-pointer"
-                                    title="Approve"
+                                    className={`p-1 rounded-md transition-colors ${
+                                      approveDisabled
+                                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                        : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 cursor-pointer'
+                                    }`}
+                                    title={approveTitle}
                                   >
                                     <FiCheck className="text-xs" />
                                   </button>
@@ -1735,17 +1802,26 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                                     <FiX className="text-xs" />
                                   </button>
                                 </>
-                              )}
-                              {d.status === 'Approved' && (
+                                );
+                              })()}
+                              {d.status === 'Approved' && (() => {
+                                const ownClaim = isOwnDeclaration(d);
+                                return (
                                 <button
                                   type="button"
+                                  disabled={ownClaim}
                                   onClick={() => openStatusModal(d, 'Paid')}
-                                  className="p-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 cursor-pointer"
-                                  title="Mark as Paid"
+                                  className={`p-1 rounded-md transition-colors ${
+                                    ownClaim
+                                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                      : 'bg-blue-50 text-blue-600 hover:bg-blue-100 cursor-pointer'
+                                  }`}
+                                  title={ownClaim ? 'Four-eyes rule: You cannot mark your own claim as paid' : 'Mark as Paid'}
                                 >
                                   <FiCreditCard className="text-xs" />
                                 </button>
-                              )}
+                                );
+                              })()}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1761,14 +1837,24 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                                   <FiEye className="text-xs text-slate-400 hover:text-primary" />
                                 )}
                               </button>
+                              {(() => {
+                                const deleteLocked = d.status === 'Approved' || d.status === 'Paid';
+                                return (
                               <button
                                 type="button"
-                                onClick={() => handleDeleteStaffDeclaration(d._id)}
-                                className="p-1 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                title="Delete"
+                                disabled={deleteLocked}
+                                onClick={() => !deleteLocked && handleDeleteStaffDeclaration(d._id)}
+                                className={`p-1 rounded-md transition-colors ${
+                                  deleteLocked
+                                    ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                    : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer'
+                                }`}
+                                title={deleteLocked ? `Locked: ${d.status} declarations cannot be deleted` : 'Delete'}
                               >
                                 <FiTrash2 className="text-xs" />
                               </button>
+                                );
+                              })()}
                             </div>
                           </td>
                         </tr>
@@ -1863,6 +1949,15 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                   </div>
 
                   {/* 5 Status Cards */}
+                  {(() => {
+                    const isPostApprovalLocked =
+                      statusTargetDecl?.status === 'Approved' || statusTargetDecl?.status === 'Paid';
+                    const isPaidLocked = statusTargetDecl?.status === 'Paid';
+                    const ownClaim = isOwnDeclaration(statusTargetDecl);
+                    const missingReceipt =
+                      Number(statusTargetDecl?.amount || 0) > RECEIPT_THRESHOLD &&
+                      !hasDeclarationReceipt(statusTargetDecl);
+                    return (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
                       Select Target Status
@@ -1871,11 +1966,17 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       {/* Pending */}
                       <button
                         type="button"
-                        onClick={() => setTargetStatusType('Pending')}
-                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                          targetStatusType === 'Pending'
-                            ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/30 font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                        disabled={isPostApprovalLocked}
+                        title={isPostApprovalLocked ? `Audit lock: ${statusTargetDecl?.status} declarations cannot be reverted` : 'Revert to Pending'}
+                        onClick={() => {
+                          if (!isPostApprovalLocked) setTargetStatusType('Pending');
+                        }}
+                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          isPostApprovalLocked
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                            : targetStatusType === 'Pending'
+                            ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/30 font-bold shadow-xs cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                         }`}
                       >
                         <FiClock
@@ -1890,16 +1991,29 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       {/* Approved */}
                       <button
                         type="button"
+                        disabled={isPaidLocked || ownClaim || missingReceipt}
+                        title={
+                          ownClaim
+                            ? 'Four-eyes rule: You cannot approve your own claim'
+                            : missingReceipt
+                            ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                            : isPaidLocked
+                            ? 'Audit lock: Paid declaration cannot be reverted'
+                            : 'Approve Claim'
+                        }
                         onClick={() => {
+                          if (isPaidLocked || ownClaim || missingReceipt) return;
                           setTargetStatusType('Approved');
                           if (!approvedAmountVal && statusTargetDecl?.amount) {
                             setApprovedAmountVal(String(statusTargetDecl.amount));
                           }
                         }}
-                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                          targetStatusType === 'Approved'
-                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30 font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          isPaidLocked || ownClaim || missingReceipt
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                            : targetStatusType === 'Approved'
+                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30 font-bold shadow-xs cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                         }`}
                       >
                         <FiCheckCircle
@@ -1914,7 +2028,16 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       {/* Paid */}
                       <button
                         type="button"
+                        disabled={ownClaim || missingReceipt}
+                        title={
+                          ownClaim
+                            ? 'Four-eyes rule: You cannot mark your own claim as paid'
+                            : missingReceipt
+                            ? `Receipt required above €${RECEIPT_THRESHOLD}`
+                            : 'Mark as Paid'
+                        }
                         onClick={() => {
+                          if (ownClaim || missingReceipt) return;
                           setTargetStatusType('Paid');
                           if (!paymentRefVal) {
                             setPaymentRefVal(
@@ -1923,10 +2046,12 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                             );
                           }
                         }}
-                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                          targetStatusType === 'Paid'
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/30 font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          ownClaim || missingReceipt
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                            : targetStatusType === 'Paid'
+                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/30 font-bold shadow-xs cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                         }`}
                       >
                         <FiCreditCard
@@ -1941,11 +2066,17 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       {/* Rejected */}
                       <button
                         type="button"
-                        onClick={() => setTargetStatusType('Rejected')}
-                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                          targetStatusType === 'Rejected'
-                            ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/30 font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                        disabled={isPostApprovalLocked}
+                        title={isPostApprovalLocked ? `Audit lock: ${statusTargetDecl?.status} declarations cannot be rejected` : 'Reject Claim'}
+                        onClick={() => {
+                          if (!isPostApprovalLocked) setTargetStatusType('Rejected');
+                        }}
+                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          isPostApprovalLocked
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                            : targetStatusType === 'Rejected'
+                            ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/30 font-bold shadow-xs cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                         }`}
                       >
                         <FiXCircle
@@ -1960,11 +2091,17 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       {/* Cancelled */}
                       <button
                         type="button"
-                        onClick={() => setTargetStatusType('Cancelled')}
-                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                          targetStatusType === 'Cancelled'
-                            ? 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 ring-2 ring-slate-500/30 font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                        disabled={isPostApprovalLocked}
+                        title={isPostApprovalLocked ? `Audit lock: ${statusTargetDecl?.status} declarations cannot be cancelled` : 'Cancel Claim'}
+                        onClick={() => {
+                          if (!isPostApprovalLocked) setTargetStatusType('Cancelled');
+                        }}
+                        className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          isPostApprovalLocked
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-800/30 text-slate-400 cursor-not-allowed opacity-50'
+                            : targetStatusType === 'Cancelled'
+                            ? 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 ring-2 ring-slate-500/30 font-bold shadow-xs cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-pointer'
                         }`}
                       >
                         <FiX
@@ -1979,6 +2116,8 @@ const StaffSlider = ({ handler, selectedStaff, onClose, Ondelete, skills, licens
                       </button>
                     </div>
                   </div>
+                    );
+                  })()}
 
                   {/* Context notice */}
                   {targetStatusType === 'Pending' && (
