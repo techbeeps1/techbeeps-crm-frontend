@@ -24,6 +24,7 @@ interface User {
   _id: string;
   userId: string;
   username: string;
+  isOnline?: boolean;
 }
 interface Message {
   _id: string;
@@ -160,7 +161,7 @@ export default function Chat() {
               [selectedUserId!]: uniqBy(updatedMessages, '_id'),
             };
           });
-          await axios.put(`${chatApiPath}/messages/${messageData._id}/markAsRead`);
+          await axios.put(`${chatApiPath}/messages/${messageData._id}/markAsRead`, {}, { withCredentials: true });
         } else {
           handleUnreadMessage(messageData);
         }
@@ -231,9 +232,14 @@ export default function Chat() {
     }
   }
 
-  function sendMessage(ev?: React.FormEvent<HTMLFormElement>, file?: object) {
+  async function sendMessage(ev?: React.FormEvent<HTMLFormElement>, file?: object) {
     if (ev) ev.preventDefault();
-    if (!newMessageText.trim() && !file) return;
+    const trimmedText = newMessageText.trim();
+    if (!trimmedText && !file) return;
+    if (!selectedUserId) {
+      toast.warn('Please select a contact first');
+      return;
+    }
 
     if (ws && ws.readyState === WebSocket.OPEN) {
       const messageData = {
@@ -243,34 +249,64 @@ export default function Chat() {
         file,
       };
       ws.send(JSON.stringify(messageData));
-    } else {
-      console.warn('WebSocket connection is not open yet. Message not sent.');
+
+      if (file) {
+        setTimeout(() => {
+          axios
+            .get(`${chatApiPath}/messages/${selectedUserId}`, { withCredentials: true })
+            .then((res) => {
+              setMessagesPerUser((prev: any) => ({
+                ...prev,
+                [selectedUserId!]: uniqBy(res.data, '_id'),
+              }));
+            })
+            .catch(() => {});
+        }, 400);
+      } else {
+        setMessagesPerUser((prev) => {
+          const updatedMessages = [
+            ...(prev[selectedUserId!] || []),
+            {
+              text: newMessageText,
+              sender: id!,
+              recipient: selectedUserId!,
+              _id: Date.now().toString(),
+            },
+          ];
+          return {
+            ...prev,
+            [selectedUserId!]: uniqBy(updatedMessages, '_id'),
+          };
+        });
+        setNewMessageText('');
+      }
+      return;
     }
 
-    if (file) {
-      axios.get(`${chatApiPath}/messages/${selectedUserId}`).then((res) => {
-        setMessagesPerUser((prev: any) => ({
+    // Reliable HTTP fallback when WebSocket is disconnected (e.g. serverless Vercel)
+    try {
+      const res = await axios.post(
+        `${chatApiPath}/messages`,
+        {
+          recipient: selectedUserId,
+          text: newMessageText,
+          file,
+        },
+        { withCredentials: true }
+      );
+      const saved = res.data;
+      if (saved && saved._id) {
+        setMessagesPerUser((prev) => ({
           ...prev,
-          [selectedUserId!]: uniqBy(res.data, '_id'),
+          [selectedUserId!]: uniqBy([...(prev[selectedUserId!] || []), saved], '_id'),
         }));
-      });
-    } else {
-      setMessagesPerUser((prev) => {
-        const updatedMessages = [
-          ...(prev[selectedUserId!] || []),
-          {
-            text: newMessageText,
-            sender: id!,
-            recipient: selectedUserId!,
-            _id: Date.now().toString(),
-          },
-        ];
-        return {
-          ...prev,
-          [selectedUserId!]: uniqBy(updatedMessages, '_id'),
-        };
-      });
-      setNewMessageText('');
+      }
+      if (!file) {
+        setNewMessageText('');
+      }
+    } catch (err: any) {
+      console.error('Failed to send message via HTTP:', err);
+      toast.error(err?.response?.data?.message || 'Failed to send message');
     }
   }
 
@@ -289,15 +325,18 @@ export default function Chat() {
 
   const refreshMessages = () => {
     if (selectedUserId) {
-      axios.get(`${chatApiPath}/messages/${selectedUserId}`).then((res) => {
-        setMessagesPerUser((prev: any) => ({
-          ...prev,
-          [selectedUserId!]: uniqBy(res.data, '_id'),
-        }));
-        toast.success("Messages updated", { autoClose: 1000 });
-      }).catch(err => {
-        console.error(err);
-      });
+      axios
+        .get(`${chatApiPath}/messages/${selectedUserId}`, { withCredentials: true })
+        .then((res) => {
+          setMessagesPerUser((prev: any) => ({
+            ...prev,
+            [selectedUserId!]: uniqBy(res.data, '_id'),
+          }));
+          toast.success('Messages updated', { autoClose: 1000 });
+        })
+        .catch((err) => {
+          console.error(err);
+        });
     }
   };
 
@@ -321,41 +360,44 @@ export default function Chat() {
       setAllPeople(allMap);
       totalPeopleRef.current = allMap;
 
-      const offlinePeopleMap: Record<string, User> = {};
-      peopleList.forEach((p: User) => {
-        if (p?._id && !onlinePeople[p._id]) {
-          offlinePeopleMap[p._id] = p;
-        }
-      });
-      setOfflinePeople(offlinePeopleMap);
+      const mergedOnline: Array<{ userId: string; username: string }> = [
+        ...(Array.isArray(onlineUsers) ? onlineUsers : []),
+        ...peopleList
+          .filter((p) => p?.isOnline && p?._id)
+          .map((p) => ({ userId: String(p._id), username: p.username })),
+      ];
 
-      if (onlineUsers && onlineUsers.length > 0) {
-        showOnlinePeople(onlineUsers as any);
+      if (mergedOnline.length > 0) {
+        showOnlinePeople(mergedOnline as any);
+      } else {
+        setOfflinePeople(allMap);
       }
     };
 
     const loadContacts = async () => {
       setContactsLoading(true);
       try {
-        const res = await axios.get(`${chatApiPath}/people`);
+        const res = await axios.get(`${chatApiPath}/people`, { withCredentials: true });
         const list: User[] = Array.isArray(res.data) ? res.data : [];
         if (list.length > 0) {
           applyPeopleList(list);
           return;
         }
       } catch (err) {
-        console.error("Error fetching /people, falling back to /api/employees:", err);
+        console.error("Error fetching /people, falling back to /user/all:", err);
       }
       try {
-        const empRes = await axios.get(`${apiPath}/user/all`);
+        const empRes = await axios.get(`${apiPath}/user/all`, { withCredentials: true });
         const raw = empRes.data?.users || empRes.data?.data || empRes.data || [];
         const mapped: User[] = (Array.isArray(raw) ? raw : []).map((e: any) => ({
           _id: e._id,
+          userId: e._id,
           username: e.username || e.name || `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email || 'Staff',
           firstName: e.firstName,
           lastName: e.lastName,
           email: e.email,
           profileImage: e.profileImage,
+          isOnline: false,
         }));
         applyPeopleList(mapped);
       } catch (empErr) {
@@ -370,30 +412,34 @@ export default function Chat() {
   }, []);
 
   useEffect(() => {
-    if (selectedUserId) {
+    const fetchConversation = () => {
+      if (!selectedUserId) return;
       axios
-        .get(`/messages/${selectedUserId}`)
+        .get(`${chatApiPath}/messages/${selectedUserId}`, { withCredentials: true })
         .then((res) => {
+          const list = Array.isArray(res.data) ? res.data : [];
           setMessagesPerUser((prev: any) => ({
             ...prev,
-            [selectedUserId!]: uniqBy(res.data, '_id'),
+            [selectedUserId!]: uniqBy(list, '_id'),
           }));
 
-          const unread = res.data.filter(
+          const unread = list.filter(
             (message: Message) =>
               !message.read && message.sender === selectedUserId,
           );
-          const markAsReadPromises = unread.map((message: Message) =>
-            axios.put(`${chatApiPath}/messages/${message._id}/markAsRead`),
-          );
-
-          Promise.all(markAsReadPromises)
-            .then(() => {
-              // Read status updated
-            })
-            .catch((error) => {
+          if (unread.length > 0) {
+            Promise.all(
+              unread.map((message: Message) =>
+                axios.put(
+                  `${chatApiPath}/messages/${message._id}/markAsRead`,
+                  {},
+                  { withCredentials: true },
+                ),
+              ),
+            ).catch((error) => {
               console.error('Error marking messages as read:', error);
             });
+          }
 
           setUnreadMessages((prev) => {
             const newUnread = { ...prev };
@@ -404,11 +450,33 @@ export default function Chat() {
         .catch((error) => {
           console.error('Error fetching messages:', error);
         });
-    }
-    setTimeout(() => {
+    };
+
+    fetchConversation();
+    const timer = setTimeout(() => {
       fetchUnreadMessages();
-    }, 1000);
-  }, [selectedUserId]);
+    }, 600);
+
+    // Poll active conversation & presence every 4s when WebSocket is not OPEN
+    const pollInterval = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        fetchConversation();
+        axios
+          .post(`${chatApiPath}/ping`, {}, { withCredentials: true })
+          .then((res) => {
+            if (Array.isArray(res.data?.onlineUsers)) {
+              showOnlinePeople(res.data.onlineUsers);
+            }
+          })
+          .catch(() => {});
+      }
+    }, 4000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(pollInterval);
+    };
+  }, [selectedUserId, ws]);
 
   // Combined and filtered people list (excluding the logged-in user)
   const onlineUserIds = Object.keys(onlinePeople).filter((userId) => userId !== id);

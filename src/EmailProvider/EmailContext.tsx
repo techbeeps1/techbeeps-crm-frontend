@@ -5,9 +5,14 @@ import { getAvailableSettings } from '../utils/availableSettingsCache';
 
 interface Notification {
     _id: string;
+    kind?: 'lead' | 'task' | 'invoice' | 'chat' | 'system';
+    title?: string;
     message: string;
-    unread: boolean;
+    unread?: boolean;
+    read?: boolean;
     text: string;
+    link?: string;
+    actorName?: string;
     createdAt: string;
     sender: {
         _id: string;
@@ -28,41 +33,39 @@ interface EmailProviderProps {
     children: ReactNode;
 }
 export const EmailProvider: React.FC<EmailProviderProps> = ({ children }) => {
-    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
-    if (token && token !== 'null' && token !== 'undefined') {
-        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    } else {
-        delete axios.defaults.headers.common['Authorization'];
-    }
     const [notification, setNotification] = useState<Notification[]>([]);
     const [settings, setSettings] = useState<any>(null);
 
-
     const fetchUnreadMessages = async () => {
+        const p = typeof window !== 'undefined' ? window.location.pathname : '';
+        if (p === '/login' || p.startsWith('/quotes/accept') || p === '/thankyou') {
+            return;
+        }
         try {
-            const response = await axios.get(`${chatApiPath}/notifications`, { withCredentials: true });
-            const fetchedNotifications: Notification[] = response.data;
+            const response = await axios.get(`${apiPath}/api/notifications`, { withCredentials: true });
+            const fetchedNotifications: Notification[] = Array.isArray(response.data) ? response.data : [];
             setNotification(fetchedNotifications);
-        } catch (error) {
-            console.error('Error fetching unread messages:', error);
+        } catch (error: any) {
+            if (error?.response?.status !== 401) {
+                console.error('Error fetching unread notifications:', error);
+            }
         }
     };
     const fetchTemplates = async () => {
         try {
             const response = await getAvailableSettings();
             setSettings(response.data);
-            console.log(response.data);
         } catch (error: any) {
             console.log(error.message);
         }
-    }
+    };
 
     useEffect(() => {
         fetchTemplates();
-        if (token) {
-            fetchUnreadMessages();
-        }
-    }, [token]);
+        fetchUnreadMessages();
+        const interval = setInterval(fetchUnreadMessages, 20000);
+        return () => clearInterval(interval);
+    }, []);
 
     return (
         <EmailContext.Provider value={{ settings,fetchTemplates, notification, setNotification, fetchUnreadMessages }}>

@@ -112,6 +112,14 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
           setUserData(user);
           localStorage.setItem('user', JSON.stringify(user));
         }
+        axios
+          .post(`${apiPath}/api/chat/ping`, {}, { withCredentials: true })
+          .then((pingRes) => {
+            if (Array.isArray(pingRes.data?.onlineUsers)) {
+              setOnlineUsers(pingRes.data.onlineUsers);
+            }
+          })
+          .catch(() => {});
       }
 
       // Also sync system timezone and currency from backend
@@ -244,6 +252,31 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
       fetchProfile();
     }
   }, []);
+
+  // Periodic HTTP presence heartbeat so Online status stays accurate on serverless hosts
+  useEffect(() => {
+    if (!id) return;
+    const p = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (p === '/login' || p.startsWith('/quotes/accept') || p === '/thankyou') return;
+
+    let cancelled = false;
+    const sendHeartbeat = () => {
+      axios
+        .post(`${apiPath}/api/chat/ping`, {}, { withCredentials: true })
+        .then((res) => {
+          if (!cancelled && Array.isArray(res.data?.onlineUsers)) {
+            setOnlineUsers(res.data.onlineUsers);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const interval = setInterval(sendHeartbeat, 25000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [id]);
 
   useEffect(() => {
     if (wsToken) {

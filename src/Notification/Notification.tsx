@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useContext } from 'react';
 import axios from 'axios';
-import { chatApiPath } from '../../apiPath';
+import { apiPath } from '../../apiPath';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmailContext } from '../EmailProvider/EmailContext';
 import {
@@ -56,46 +56,77 @@ const Notifications: React.FC = () => {
     return () => document.removeEventListener('keydown', keyHandler);
   }, [dropdownOpen]);
 
-  // Mark a single message as read
+  // Mark a single notification/message as read
   const markAsRead = async (messageId: string) => {
     try {
       await axios.put(
-        `${chatApiPath}/messages/${messageId}/markAsRead`,
+        `${apiPath}/api/notifications/${messageId}/read`,
         {},
         { withCredentials: true }
       );
       setNotification((prev) => prev.filter((m) => m._id !== messageId));
     } catch (error) {
-      console.error('Error marking message as read:', error);
+      console.error('Error marking notification as read:', error);
     }
   };
 
-  // Mark all unread messages as read
+  // Mark all unread notifications/messages as read
   const markAllAsRead = async () => {
     try {
-      await Promise.all(
-        notification.map((msg) =>
-          axios.put(
-            `${chatApiPath}/messages/${msg._id}/markAsRead`,
-            {},
-            { withCredentials: true }
-          )
-        )
+      await axios.put(
+        `${apiPath}/api/notifications/read-all`,
+        {},
+        { withCredentials: true }
       );
       setNotification([]);
     } catch (error) {
-      console.error('Error marking all messages as read:', error);
+      console.error('Error marking all notifications as read:', error);
+    }
+  };
+
+  const getKindMeta = (kind?: string) => {
+    switch (kind) {
+      case 'lead':
+        return {
+          label: 'Lead',
+          badgeClass: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40',
+          actionLabel: 'View Lead',
+        };
+      case 'task':
+        return {
+          label: 'Task',
+          badgeClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40',
+          actionLabel: 'View Tasks',
+        };
+      case 'invoice':
+        return {
+          label: 'Invoice',
+          badgeClass: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40',
+          actionLabel: 'View Invoice',
+        };
+      case 'chat':
+      default:
+        return {
+          label: 'Chat',
+          badgeClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40',
+          actionLabel: 'Reply in Chat',
+        };
     }
   };
 
   const handleNotificationClick = (message: any) => {
+    markAsRead(message._id);
+    setDropdownOpen(false);
+
+    if (message.link && message.kind && message.kind !== 'chat') {
+      navigate(message.link);
+      return;
+    }
+
     const senderId =
       (typeof message.sender === 'object'
         ? message.sender?._id || message.sender?.userId || message.sender?.id
         : message.sender) || '';
-
-    markAsRead(message._id);
-    setDropdownOpen(false);
 
     if (senderId) {
       navigate(`/communication?chat=true&sender=${senderId}`);
@@ -208,7 +239,10 @@ const Notifications: React.FC = () => {
         {/* Notifications List (Spacious with full details) */}
         <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-strokedark/60 no-scrollbar">
           {notification.length > 0 ? (
-            notification.map((message) => (
+            notification.map((message: any) => {
+              const kindMeta = getKindMeta(message.kind);
+              const displayTitle = message.title || message.sender?.username || 'Team Member';
+              return (
               <div
                 key={message._id}
                 onClick={() => handleNotificationClick(message)}
@@ -217,10 +251,10 @@ const Notifications: React.FC = () => {
                 {/* Sender Avatar */}
                 <div
                   className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${getAvatarColor(
-                    message.sender?.username
+                    displayTitle
                   )} text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs mt-0.5`}
                 >
-                  {getInitials(message.sender?.username)}
+                  {getInitials(displayTitle)}
                 </div>
 
                 {/* Content & Details */}
@@ -229,10 +263,10 @@ const Notifications: React.FC = () => {
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
-                        {message.sender?.username || 'Team Member'}
+                        {displayTitle}
                       </p>
-                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.2 rounded shrink-0">
-                        Chat
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${kindMeta.badgeClass}`}>
+                        {kindMeta.label}
                       </span>
                     </div>
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0 font-medium">
@@ -243,7 +277,7 @@ const Notifications: React.FC = () => {
                   {/* Message Bubble Snippet */}
                   <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl px-3 py-2 border border-slate-100 dark:border-strokedark/50 group-hover:border-slate-200 dark:group-hover:border-slate-700 transition-colors">
                     <p className="text-xs text-slate-700 dark:text-slate-300 font-medium line-clamp-2 leading-relaxed break-words">
-                      {message.text || 'Sent an attachment'}
+                      {message.text || message.message || 'Sent an attachment'}
                     </p>
                   </div>
 
@@ -251,7 +285,7 @@ const Notifications: React.FC = () => {
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-[11px] font-bold text-primary flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                       <MdChatBubbleOutline className="w-3 h-3" />
-                      <span>Reply in Chat</span>
+                      <span>{kindMeta.actionLabel}</span>
                       <MdArrowForward className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
                     </span>
 
@@ -273,7 +307,8 @@ const Notifications: React.FC = () => {
                 {/* Unread indicator dot */}
                 <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2" />
               </div>
-            ))
+              );
+            })
           ) : (
             <div className="py-10 px-4 text-center">
               <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 mx-auto flex items-center justify-center text-xl mb-2 shadow-2xs">

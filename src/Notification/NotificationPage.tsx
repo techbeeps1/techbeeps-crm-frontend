@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Breadcrumb from '../components/Breadcrumb';
 import { EmailContext } from '../EmailProvider/EmailContext';
 import axios from 'axios';
-import { chatApiPath } from '../../apiPath';
+import { apiPath } from '../../apiPath';
 import {
   MdNotifications,
   MdNotificationsNone,
@@ -101,46 +101,61 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
     return colors[Math.abs(hash) % colors.length];
   };
 
-  // Mark a single message as read
+  // Mark a single notification/message as read
   const markAsRead = async (messageId: string): Promise<void> => {
     try {
       await axios.put(
-        `${chatApiPath}/messages/${messageId}/markAsRead`,
+        `${apiPath}/api/notifications/${messageId}/read`,
         {},
         { withCredentials: true }
       );
       setNotification((prev) => prev.filter((m: any) => m._id !== messageId));
     } catch (error) {
-      console.error('Error marking message as read:', error);
+      console.error('Error marking notification as read:', error);
     }
   };
 
-  // Mark all messages as read
+  // Mark all notifications/messages as read
   const markAllAsRead = async (): Promise<void> => {
     try {
-      await Promise.all(
-        notification.map((msg: any) =>
-          axios.put(
-            `${chatApiPath}/messages/${msg._id}/markAsRead`,
-            {},
-            { withCredentials: true }
-          )
-        )
+      await axios.put(
+        `${apiPath}/api/notifications/read-all`,
+        {},
+        { withCredentials: true }
       );
       setNotification([]);
     } catch (error) {
-      console.error('Error marking all messages as read:', error);
+      console.error('Error marking all notifications as read:', error);
     }
   };
 
-  // Open sender chat conversation
+  const getKindMeta = (kind?: string) => {
+    switch (kind) {
+      case 'lead':
+        return { label: 'Lead', badgeClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400', actionLabel: 'View Lead' };
+      case 'task':
+        return { label: 'Task', badgeClass: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400', actionLabel: 'View Tasks' };
+      case 'invoice':
+        return { label: 'Invoice', badgeClass: 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400', actionLabel: 'View Invoice' };
+      case 'chat':
+      default:
+        return { label: 'Chat', badgeClass: 'bg-primary/10 text-primary', actionLabel: 'Open Chat' };
+    }
+  };
+
+  // Open target page or chat conversation
   const handleOpenConversation = (item: any) => {
+    markAsRead(item._id);
+
+    if (item.link && item.kind && item.kind !== 'chat') {
+      navigate(item.link);
+      return;
+    }
+
     const senderId =
       (typeof item.sender === 'object'
         ? item.sender?._id || item.sender?.userId || item.sender?.id
         : item.sender) || '';
-
-    markAsRead(item._id);
 
     if (senderId) {
       navigate(`/communication?chat=true&sender=${senderId}`);
@@ -161,11 +176,16 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
 
   // Filter list by search term
   const filteredNotifications = notification.filter((item: any) => {
-    const senderName = item.sender?.username || '';
-    const text = item.text || '';
+    const title = item.title || '';
+    const senderName = item.sender?.username || item.actorName || '';
+    const text = item.text || item.message || '';
+    const kind = item.kind || '';
     const q = searchTerm.toLowerCase();
     return (
-      senderName.toLowerCase().includes(q) || text.toLowerCase().includes(q)
+      title.toLowerCase().includes(q) ||
+      senderName.toLowerCase().includes(q) ||
+      text.toLowerCase().includes(q) ||
+      kind.toLowerCase().includes(q)
     );
   });
 
@@ -287,7 +307,8 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
       <div className="space-y-2">
         {filteredNotifications.length > 0 ? (
           filteredNotifications.map((item: any) => {
-            const senderName = item.sender?.username || 'Team Member';
+            const displayTitle = item.title || item.sender?.username || 'Team Member';
+            const kindMeta = getKindMeta(item.kind);
             return (
               <div
                 key={item._id}
@@ -299,20 +320,20 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
                   {/* Colorful Initial Avatar */}
                   <div
                     className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${getAvatarColor(
-                      senderName
+                      displayTitle
                     )} text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs`}
                   >
-                    {getInitials(senderName)}
+                    {getInitials(displayTitle)}
                   </div>
 
                   {/* Text Details (2 clean lines) */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white truncate">
-                        {senderName}
+                        {displayTitle}
                       </h4>
-                      <span className="px-1.5 py-0.2 text-[10px] font-bold rounded-md bg-primary/10 text-primary shrink-0">
-                        Chat
+                      <span className={`px-1.5 py-0.2 text-[10px] font-bold rounded-md shrink-0 ${kindMeta.badgeClass}`}>
+                        {kindMeta.label}
                       </span>
                       <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1">
                         <MdAccessTime className="w-3 h-3" />
@@ -323,7 +344,7 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate mt-0.5">
-                      {item.text || 'Sent an attachment'}
+                      {item.text || item.message || 'Sent an attachment'}
                     </p>
                   </div>
                 </div>
@@ -339,7 +360,7 @@ const NotificationPage: React.FC<NotificationPageProps> = ({ display }) => {
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all cursor-pointer"
                   >
                     <MdChatBubbleOutline className="text-xs" />
-                    <span>Open Chat</span>
+                    <span>{kindMeta.actionLabel}</span>
                     <MdArrowForward className="text-[10px] transition-transform group-hover:translate-x-0.5" />
                   </button>
 
