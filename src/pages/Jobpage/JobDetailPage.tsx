@@ -479,8 +479,59 @@ const JobDetailPage: React.FC<any> = ({ customerId, offer, invoice }) => {
               </div>
             </div>
 
+            {/* Mobile Card Layout (< 768px / 390px viewport) */}
+            <div className="md:hidden p-3 space-y-3">
+              {paginatedData.length > 0 ? (
+                paginatedData.map((item) => {
+                  const hasCustomer = Boolean(item.customer && (item.customer.firstName || item.customer.lastName));
+                  const clientFullName = hasCustomer
+                    ? `${item.customer?.firstName || ''} ${item.customer?.lastName || ''}`.trim()
+                    : 'Customer Removed';
+                  const dateStr = item?.date ? new Date(item.date).toISOString().split('T')[0] : 'N/A';
+                  return (
+                    <div
+                      key={item._id}
+                      onClick={() => navigate(`/jobs/${item._id}`)}
+                      className="rounded-xl border border-slate-200 dark:border-strokedark bg-slate-50/50 dark:bg-slate-800/40 p-3.5 space-y-2.5 cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                            {clientFullName}
+                          </p>
+                          <p className="text-[11px] font-mono text-slate-500">
+                            {item.index ? `#${item.index} • ` : ''}{dateStr}
+                          </p>
+                        </div>
+                        {getStatusBadge(item.status)}
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                        <div><strong>From:</strong> {item?.load?.city || 'N/A'} {item?.load?.postcode || ''}</div>
+                        <div><strong>To:</strong> {item?.unload?.city || 'N/A'} {item?.unload?.postcode || ''}</div>
+                      </div>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/jobs/${item._id}`);
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-lg"
+                        >
+                          <span>View Job</span>
+                          <ArrowForwardIcon style={{ fontSize: 14 }} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="py-8 text-center text-xs text-slate-400">No jobs found matching criteria</div>
+              )}
+            </div>
+
             {/* Jobs Table */}
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-strokedark bg-slate-100/70 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">

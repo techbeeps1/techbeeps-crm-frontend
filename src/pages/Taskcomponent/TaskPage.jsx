@@ -660,7 +660,46 @@ const TaskPage = ({ jobId }) => {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card Layout (< 768px / 390px viewport) */}
+          <div className="md:hidden p-3 space-y-3">
+            {paginatedData.length > 0 ? (
+              paginatedData.map((item, index) => {
+                const effCustomer = item?.customer || (typeof item?.job?.customer === 'object' ? item.job.customer : null);
+                const customerFullName = effCustomer
+                  ? (`${effCustomer.firstName || ''} ${effCustomer.lastName || ''}`.trim() || effCustomer.companyName || '')
+                  : '';
+                return (
+                  <div
+                    key={item._id || index}
+                    onClick={() => setSelectedStaff(item)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 p-3.5 space-y-2 cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                          {item?.summary || 'Untitled Task'}
+                        </p>
+                        {customerFullName && (
+                          <p className="text-xs text-slate-500 truncate">{customerFullName}</p>
+                        )}
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
+                        {item?.status || 'Open'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span>Assigned: {item?.assignedTo || 'Unassigned'}</span>
+                      <span>{item?.scheduledFor ? getLocalDateString(item.scheduledFor) : 'No due date'}</span>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="py-8 text-center text-xs text-slate-400">No tasks found</div>
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-800/40 select-none">

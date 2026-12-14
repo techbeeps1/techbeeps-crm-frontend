@@ -858,10 +858,10 @@ const ValuationPage: React.FC = () => {
         <div className="relative">
           <LocalizationProvider dateAdapter={AdapterDateFns}>
             <div
-              className="bg-white p-5 overflow-y-auto"
-              style={{ height: '100vh' }}
+              className="bg-white flex flex-col overflow-hidden"
+              style={{ height: '100dvh' }}
             >
-              <div className="absolute flex justify-between items-center top-0 left-0 right-0 bg-white shadow z-4 p-4">
+              <div className="shrink-0 flex justify-between items-center bg-white shadow z-10 px-4 py-3 sm:p-4">
                 <button
                   type="button"
                   onClick={async () => {
@@ -874,12 +874,12 @@ const ValuationPage: React.FC = () => {
                       navigate('/');
                     }
                   }}
-                  className="text-lg font-bold flex items-center gap-2 cursor-pointer"
+                  className="text-sm sm:text-lg font-bold flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0"
                 >
                   <KeyboardBackspaceIcon
                     className="hover:bg-blue-500 hover:text-white p-1 bg-gray"
                     style={{
-                      fontSize: '40px',
+                      fontSize: '36px',
                       borderRadius: '50%',
                       marginRight: '2px',
                     }}
@@ -887,18 +887,18 @@ const ValuationPage: React.FC = () => {
                   Home
                 </button>
 
-                <div className="">
-                  <h5 className="font-semibold text-center">
+                <div className="min-w-0 px-2">
+                  <h5 className="text-xs sm:text-sm font-semibold text-center truncate">
                     {steps[activeStep].heading}
                   </h5>
-                  <h2 className="text-2xl font-semibold text-center text-blue">
+                  <h1 className="text-lg sm:text-2xl font-semibold text-center text-blue truncate">
                     {steps[activeStep].label}
-                  </h2>
+                  </h1>
                 </div>
-                <div></div>
+                <div className="w-10 sm:w-20 shrink-0"></div>
               </div>
-              <form onSubmit={methods.handleSubmit(onSubmit)}>
-                <div className="absolute md:top-22 top-35 bottom-18 left-0 right-0 overflow-auto bg-gray">
+              <form onSubmit={methods.handleSubmit(onSubmit)} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 min-h-0 overflow-y-auto bg-gray">
                   {customerIsInactive && (
                     <div className="mx-6 mt-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center justify-between gap-3">
                       <span>
@@ -1002,18 +1002,18 @@ const ValuationPage: React.FC = () => {
                   )}
                   {activeStep === 13 && <FinalStep />}
                 </div>
-                <div className="absolute bottom-0 left-0 right-0  py-2 px-6 bg-white">
-                  <div className="md:flex justify-between mt-2 mb-2 text-center">
+                <div className="shrink-0 py-2.5 px-4 sm:px-6 bg-white border-t border-slate-200 z-10">
+                  <div className="flex items-center justify-between gap-2">
                     <Button
                       variant="outlined"
                       disabled={activeStep === 0}
                       onClick={handleBack}
-                      size="large"
+                      size="medium"
                     >
                       Back
                     </Button>
                     <div
-                      className="flex justify-center gap-2 my-5"
+                      className="flex justify-center gap-1 sm:gap-2"
                       style={{ alignItems: 'center' }}
                     >
                       {steps.map((_, index) => (
