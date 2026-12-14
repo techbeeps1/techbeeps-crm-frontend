@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { apiPath } from '../../apiPath';
+import AccessibleDialog from './common/AccessibleDialog';
 
 export type ImportEntity = 'customers' | 'leads' | 'quotes' | 'jobs' | 'storage';
 
@@ -293,8 +294,13 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-boxdark p-5 shadow-xl space-y-4">
+        <AccessibleDialog
+          open={open}
+          onClose={() => setOpen(false)}
+          maxWidthClass="max-w-lg"
+          hideCloseButton
+        >
+          <div className="w-full rounded-2xl bg-white dark:bg-boxdark p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-strokedark pb-2.5">
               <h4 className="text-sm font-bold text-slate-800 dark:text-white">
                 Import {label || entity} (CSV + Dry Run)
@@ -389,7 +395,7 @@ const CsvImportExportBar: React.FC<CsvImportExportBarProps> = ({ entity, label, 
               </div>
             )}
           </div>
-        </div>
+        </AccessibleDialog>
       )}
     </>
   );

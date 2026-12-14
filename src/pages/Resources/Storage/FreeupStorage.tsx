@@ -29,7 +29,7 @@ const FreeupStorage: React.FC<any> = ({ storage, handler }) => {
 
     const [type, setType] = useState<string>('');
     const {
-        control, register, formState: { errors },
+        control, register, setValue, formState: { errors },
         handleSubmit,
     } = useForm<FormData>({
         defaultValues: {
@@ -90,8 +90,14 @@ const FreeupStorage: React.FC<any> = ({ storage, handler }) => {
 
     const handletemplate = async () => {
         try {
-            let response = await axios.get(apiPath + "/api/templates?type=invoice");
-            setTemplate(response.data || []);
+            const response = await axios.get(apiPath + "/api/templates?type=invoice");
+            const all = Array.isArray(response.data) ? response.data : [];
+            const storageTemplates = all.filter((t: any) => /storage/i.test(String(t?.name || '')));
+            const list = storageTemplates.length > 0 ? storageTemplates : all;
+            setTemplate(list as any);
+            if (list.length > 0) {
+                setValue('financialTemplate', list[0]._id);
+            }
         } catch (error: any) {
             console.error('Error fetching template:', error.message);
         }
@@ -152,7 +158,7 @@ const FreeupStorage: React.FC<any> = ({ storage, handler }) => {
                 PaperProps={{
                     sx: {
                         borderRadius: '24px',
-                        overflow: 'hidden',
+                        overflow: 'visible',
                         boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
                     }
                 }}

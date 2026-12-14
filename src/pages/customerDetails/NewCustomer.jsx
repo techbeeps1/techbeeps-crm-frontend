@@ -195,6 +195,7 @@ const NewCustomer = ({ handler, setOpen, open, type = 'Customer' }) => {
 
           <button
             type="button"
+            aria-label="Close modal"
             onClick={handleClose}
             className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >

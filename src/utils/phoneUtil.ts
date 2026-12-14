@@ -41,11 +41,8 @@ export const isValidPhoneNumber = (value: unknown): boolean => {
 export const validatePersonName = (value: unknown, label = 'Name'): true | string => {
   const s = String(value ?? '').trim();
   if (!s) return `${label} is required`;
-  if (s.length < 2 || s.length > 50) {
-    return `${label} must be between 2 and 50 characters`;
-  }
-  if (!/^[\p{L}\s'’.-]{2,50}$/u.test(s) || !/\p{L}/u.test(s)) {
-    return `${label} must contain valid letters only`;
+  if (s.length > 100) {
+    return `${label} must be at most 100 characters`;
   }
   return true;
 };

@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { isValidPhoneNumber } from '../../utils/phoneUtil';
+import { isValidPhoneNumber, normalizePhoneNumber } from '../../utils/phoneUtil';
 import { DirtyConfirmDialog } from '../../components/common/DirtyConfirmDialog';
 import { runDutchAddressLookup } from '../../components/common/DutchPostcodeLookup';
 
@@ -86,67 +86,12 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
   }, []);
 
   const NewCustomer = async (e) => {
-    if (!e?.email || e?.email?.trim() === '') {
-      notifyError('Email is required');
-      return;
-    }
-
-    if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(e?.email?.trim())) {
-      notifyError('Invalid email address');
-      return;
-    }
-
-    if (!e?.contact || e?.contact?.trim() === '') {
-      notifyError('Contact number is required');
-      return;
-    } else if (e?.contact && (e?.contact?.trim().length < 10 || e?.contact?.trim().length > 13)) {
-      notifyError('Contact number must be between 10 and 13 digits');
-      return;
-    }
-
-    if (e?.mobile && (e?.mobile?.trim().length < 10 || e?.mobile?.trim().length > 13)) {
-      notifyError('Mobile number must be between 10 and 13 digits');
-      return;
-    }
-
-    if (!e?.postcode || e?.postcode?.trim() === '') {
-      notifyError('Postcode is required');
-      return;
-    } else if (e?.postcode?.trim().length < 3 || e?.postcode?.trim().length > 12) {
-      notifyError('Postcode must be between 3 and 12 characters');
-      return;
-    }
-
-    if (!e?.houseNumber || e?.houseNumber?.toString().trim() === '') {
-      notifyError('House number is required');
-      return;
-    }
-
-    if (!e?.street || e?.street?.trim() === '') {
-      notifyError('Street is required');
-      return;
-    } else if (e?.street?.trim().length < 2 || e?.street?.trim().length > 55) {
-      notifyError('Street must be between 2 and 55 characters');
-      return;
-    }
-
-    if (!e?.city || e?.city?.trim() === '') {
-      notifyError('City is required');
-      return;
-    } else if (e?.city?.trim().length < 2 || e?.city?.trim().length > 55) {
-      notifyError('City must be between 2 and 55 characters');
-      return;
-    }
-
-    if (!e?.typeOfProperty || e?.typeOfProperty?.trim() === '') {
-      notifyError('Type of property is required');
-      return;
-    }
-
-    if (!e?.country || e?.country?.trim() === '') {
-      notifyError('Country is required');
-      return;
-    }
+    const payload = {
+      ...e,
+      type: type,
+      contact: normalizePhoneNumber(e.contact),
+      mobile: e.mobile ? normalizePhoneNumber(e.mobile) : e.mobile,
+    };
 
     if (loading) return;
     setLoading(true);
@@ -155,7 +100,7 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
       const token = localStorage.getItem('token');
       const response = await axios.post(
         `${apiPath}/leads/convert-as-customer`,
-        { ...e, type: type },
+        payload,
         {
           headers: {
             'Content-Type': 'application/json',
@@ -251,7 +196,13 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   <input
                     type="email"
                     placeholder="e.g. naam@voorbeeld.nl"
-                    {...register('email', { required: 'Email is required' })}
+                    {...register('email', {
+                      required: 'Email is required',
+                      pattern: {
+                        value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                        message: 'Invalid email address',
+                      },
+                    })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.email && (
@@ -297,10 +248,11 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                     type="text"
                     placeholder="e.g. 020 1234567"
                     {...register('mobile', {
-                      maxLength: {
-                        value: 13,
-                        message: 'Mobile number must be at most 13 digits',
-                      },
+                      validate: (value) =>
+                        !value ||
+                        !String(value).trim() ||
+                        isValidPhoneNumber(value) ||
+                        'Please enter a valid phone number (e.g. 06 12345678 or +31 6 12345678).',
                     })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
@@ -327,7 +279,15 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   <input
                     type="text"
                     placeholder="e.g. 1234 AB"
-                    {...register('postcode', { required: 'Postcode is required', onBlur: handleAddressLookup })}
+                    {...register('postcode', {
+                      required: 'Postcode is required',
+                      validate: (v) => {
+                        const t = String(v || '').trim();
+                        if (t.length < 3 || t.length > 12) return 'Postcode must be between 3 and 12 characters';
+                        return true;
+                      },
+                      onBlur: handleAddressLookup,
+                    })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.postcode && (
@@ -363,7 +323,14 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   <input
                     type="text"
                     placeholder="e.g. Kalverstraat"
-                    {...register('street', { required: 'Street is required' })}
+                    {...register('street', {
+                      required: 'Street is required',
+                      validate: (v) => {
+                        const t = String(v || '').trim();
+                        if (t.length < 2 || t.length > 55) return 'Street must be between 2 and 55 characters';
+                        return true;
+                      },
+                    })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.street && (
@@ -380,7 +347,14 @@ const ConvertAsCustomer = ({ handler, setOpen, open, type = 'Lead', customerData
                   <input
                     type="text"
                     placeholder="e.g. Amsterdam"
-                    {...register('city', { required: 'City is required' })}
+                    {...register('city', {
+                      required: 'City is required',
+                      validate: (v) => {
+                        const t = String(v || '').trim();
+                        if (t.length < 2 || t.length > 55) return 'City must be between 2 and 55 characters';
+                        return true;
+                      },
+                    })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
                   />
                   {errors.city && (

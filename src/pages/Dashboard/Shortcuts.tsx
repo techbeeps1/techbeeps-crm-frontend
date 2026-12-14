@@ -58,10 +58,11 @@ const Shortcuts: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {shortcutItems.map((item, index) => (
-          <div
+          <button
+            type="button"
             key={index}
             onClick={item.action}
-            className="group relative overflow-hidden bg-white dark:bg-boxdark rounded-2xl p-5 border border-slate-200/80 dark:border-strokedark shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 cursor-pointer"
+            className="w-full text-center group relative overflow-hidden bg-white dark:bg-boxdark rounded-2xl p-5 border border-slate-200/80 dark:border-strokedark shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {/* Ambient Background Glow */}
             <div
@@ -86,7 +87,7 @@ const Shortcuts: React.FC = () => {
                 </p>
               </div>
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
