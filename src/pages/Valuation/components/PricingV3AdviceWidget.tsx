@@ -106,6 +106,7 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
   const [adviceData, setAdviceData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [showInternalSources, setShowInternalSources] = useState<boolean>(false);
   const debounceTimer = useRef<any>(null);
 
   useEffect(() => {
@@ -213,9 +214,14 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
           {loading && <span className="text-xs text-indigo-600 animate-pulse">Calculating...</span>}
         </div>
         {calcData && (
-          <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
-            VAT: {calcData.vat_treatment?.toUpperCase()} ({Math.round((calcData.vat_rate || 0) * 100)}%)
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-700">
+              v{calcData.settings_version || calcData.raw?.settingsVersion || 3}
+            </span>
+            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+              VAT: {calcData.vat_treatment?.toUpperCase()} ({Math.round((calcData.vat_rate || 0) * 100)}%)
+            </span>
+          </div>
         )}
       </div>
 
@@ -231,18 +237,27 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
             <div className="text-xs text-gray-500">Fixed Price</div>
             <div className="text-lg font-bold text-gray-900">€{calcData.fixed_price_shown}</div>
             <div className="text-[11px] text-gray-400">Ex VAT: €{calcData.fixed_price_excl_vat}</div>
+            <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+              {calcData.amount_sources?.vastShow?.sourceKey || 'comm.marge'} (v{calcData.amount_sources?.vastShow?.version || calcData.settings_version || 3})
+            </div>
           </div>
 
           <div className="rounded-lg bg-white p-3 border border-gray-100">
             <div className="text-xs text-gray-500">Hourly Indication</div>
             <div className="text-lg font-bold text-gray-900">€{calcData.hourly_indication_shown}</div>
             <div className="text-[11px] text-gray-400">Min 3h floor applied</div>
+            <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+              {calcData.amount_sources?.uurShow?.sourceKey || 'tarief.verhuizer_modus'} (v{calcData.amount_sources?.uurShow?.version || calcData.settings_version || 3})
+            </div>
           </div>
 
           <div className="rounded-lg bg-white p-3 border border-gray-100">
             <div className="text-xs text-gray-500">Cost Price (Ex VAT)</div>
             <div className="text-lg font-bold text-gray-900">€{calcData.cost_price_excl_vat}</div>
             <div className="text-[11px] text-gray-400">Incl. 1% damage reserve</div>
+            <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
+              {calcData.amount_sources?.kost?.sourceKey || 'arbeid.loon'} (v{calcData.amount_sources?.kost?.version || calcData.settings_version || 3})
+            </div>
           </div>
 
           <div className="rounded-lg bg-white p-3 border border-gray-100">
@@ -254,6 +269,47 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
               {calcData.crew} crew • {calcData.trucks}× {calcData.truck}
             </div>
           </div>
+        </div>
+      )}
+
+      {calcData && Array.isArray(calcData.internal_breakdown) && calcData.internal_breakdown.length > 0 && (
+        <div className="mt-3 rounded-lg border border-indigo-100 bg-white p-2.5">
+          <button
+            type="button"
+            onClick={() => setShowInternalSources((prev) => !prev)}
+            className="flex w-full items-center justify-between text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+          >
+            <span>
+              Internal Calculation Breakdown &amp; Sources ({calcData.internal_breakdown.length} amounts • v{calcData.settings_version || 3})
+            </span>
+            <span>{showInternalSources ? 'Hide' : 'Show'}</span>
+          </button>
+          {showInternalSources && (
+            <div className="mt-2 max-h-56 overflow-y-auto overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead>
+                  <tr className="border-b border-gray-200 uppercase text-gray-500">
+                    <th className="py-1.5 pr-2">Component</th>
+                    <th className="py-1.5 pr-2 text-right">Amount</th>
+                    <th className="py-1.5 pr-2 text-right">Selling</th>
+                    <th className="py-1.5 pr-2">Source Key</th>
+                    <th className="py-1.5 text-right">Version</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {calcData.internal_breakdown.map((row: any) => (
+                    <tr key={row.id}>
+                      <td className="py-1 pr-2 font-medium text-gray-800">{row.label}</td>
+                      <td className="py-1 pr-2 text-right font-mono text-gray-700">€{Number(row.amount || 0).toFixed(2)}</td>
+                      <td className="py-1 pr-2 text-right font-mono text-gray-700">€{Number(row.sellingAmount || 0).toFixed(2)}</td>
+                      <td className="py-1 pr-2 font-mono text-indigo-700">{row.sourceKey}</td>
+                      <td className="py-1 text-right font-mono text-gray-600">{row.versionLabel || `v${row.version}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

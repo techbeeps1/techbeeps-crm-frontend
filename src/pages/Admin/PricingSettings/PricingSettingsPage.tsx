@@ -74,6 +74,7 @@ const PricingSettingsPage: React.FC = () => {
   const [diffLoading, setDiffLoading] = useState<boolean>(false);
   const [diffResults, setDiffResults] = useState<Array<{ path: string; oldValue: any; newValue: any }> | null>(null);
   const [auditLog, setAuditLog] = useState<any[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const fetchInitial = async () => {
     setLoading(true);
@@ -127,14 +128,65 @@ const PricingSettingsPage: React.FC = () => {
     }
   };
 
+  const validateSettingsPayload = (data: Record<string, any>): Record<string, string> => {
+    const nextErrors: Record<string, string> = {};
+    for (const def of definitions) {
+      const groupVal = data?.[def.key];
+      if (!groupVal || def.isArray || !Array.isArray(def.fields)) continue;
+      for (const field of def.fields) {
+        const raw = groupVal[field.key];
+        if (raw === undefined) continue;
+        if (field.type === 'number') {
+          if (raw === '' || raw === null || isNaN(Number(raw)) || !Number.isFinite(Number(raw))) {
+            nextErrors[`${def.key}.${field.key}`] =
+              `${field.label} must be a valid number${field.min !== undefined && field.max !== undefined ? ` between ${field.min} and ${field.max}` : ''}.`;
+            continue;
+          }
+          const n = Number(raw);
+          if ((field.min !== undefined && n < field.min) || (field.max !== undefined && n > field.max)) {
+            nextErrors[`${def.key}.${field.key}`] =
+              `Value ${n}${field.unit ? ' ' + field.unit : ''} is outside the allowed range [${field.min}, ${field.max}].`;
+          }
+        }
+      }
+    }
+    if (data?.ploeg?.min !== undefined && data?.ploeg?.max !== undefined) {
+      const minCrew = Number(data.ploeg.min);
+      const maxCrew = Number(data.ploeg.max);
+      if (Number.isFinite(minCrew) && Number.isFinite(maxCrew) && minCrew > maxCrew) {
+        nextErrors['ploeg.min'] = `Minimum Crew Size (${minCrew}) cannot exceed Maximum Crew Size (${maxCrew}).`;
+      }
+    }
+    return nextErrors;
+  };
+
+  const applyBackendErrors = (err: any) => {
+    const serverErrors = err?.response?.data?.errors;
+    if (Array.isArray(serverErrors) && serverErrors.length > 0) {
+      const map: Record<string, string> = {};
+      serverErrors.forEach((e: any) => {
+        if (e?.path && e?.message) map[e.path] = e.message;
+      });
+      if (Object.keys(map).length > 0) {
+        setFieldErrors(map);
+        const firstGroup = serverErrors[0]?.path?.split('.')[0];
+        if (firstGroup) setOpenGroup(firstGroup);
+      }
+    }
+  };
+
   const handleFieldChange = (groupKey: string, fieldKey: string, value: any) => {
-    setSettingsData((prev) => ({
-      ...prev,
-      [groupKey]: {
-        ...(prev[groupKey] || {}),
-        [fieldKey]: value,
-      },
-    }));
+    setSettingsData((prev) => {
+      const next = {
+        ...prev,
+        [groupKey]: {
+          ...(prev[groupKey] || {}),
+          [fieldKey]: value,
+        },
+      };
+      setFieldErrors(validateSettingsPayload(next));
+      return next;
+    });
   };
 
   const handleArrayItemChange = (groupKey: string, idx: number, fieldKey: string, value: any) => {
@@ -168,13 +220,26 @@ const PricingSettingsPage: React.FC = () => {
   };
 
   const handleSave = async () => {
+    const validationErrors = validateSettingsPayload(settingsData);
+    setFieldErrors(validationErrors);
+    const firstKey = Object.keys(validationErrors)[0];
+    if (firstKey) {
+      setOpenGroup(firstKey.split('.')[0]);
+      toast.error(validationErrors[firstKey]);
+      return;
+    }
+
     setSaving(true);
     try {
-      await axios.put(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}`, {
+      const res = await axios.put(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}`, {
         settings: settingsData,
       });
+      if (Array.isArray(res.data?.version?.auditLog)) {
+        setAuditLog(res.data.version.auditLog);
+      }
       toast.success(`Pricing version v${selectedVersion} saved successfully!`);
     } catch (err: any) {
+      applyBackendErrors(err);
       toast.error(err?.response?.data?.message || 'Failed to save pricing settings');
     } finally {
       setSaving(false);
@@ -182,6 +247,15 @@ const PricingSettingsPage: React.FC = () => {
   };
 
   const handleCloneDraft = async () => {
+    const validationErrors = validateSettingsPayload(settingsData);
+    setFieldErrors(validationErrors);
+    const firstKey = Object.keys(validationErrors)[0];
+    if (firstKey) {
+      setOpenGroup(firstKey.split('.')[0]);
+      toast.error(validationErrors[firstKey]);
+      return;
+    }
+
     const maxVer = versions.reduce((acc, v) => Math.max(acc, v.version), 3);
     const nextVer = maxVer + 1;
     try {
@@ -197,11 +271,21 @@ const PricingSettingsPage: React.FC = () => {
       if (verRes.data?.versions) setVersions(verRes.data.versions);
       await handleSelectVersion(nextVer);
     } catch (err: any) {
+      applyBackendErrors(err);
       toast.error(err?.response?.data?.message || 'Failed to clone draft version');
     }
   };
 
   const handleSimulate = async () => {
+    const validationErrors = validateSettingsPayload(settingsData);
+    setFieldErrors(validationErrors);
+    const firstKey = Object.keys(validationErrors)[0];
+    if (firstKey) {
+      setOpenGroup(firstKey.split('.')[0]);
+      toast.error(validationErrors[firstKey]);
+      return;
+    }
+
     setSimulating(true);
     try {
       const res = await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/simulate`, {
@@ -233,9 +317,12 @@ const PricingSettingsPage: React.FC = () => {
 
   const handleActivate = async () => {
     try {
-      await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/activate`, {
+      const res = await axios.post(`${apiPath}/api/pricing-v3/settings/version/${selectedVersion}/activate`, {
         startDate: publishDate,
       });
+      if (Array.isArray(res.data?.version?.auditLog)) {
+        setAuditLog(res.data.version.auditLog);
+      }
       toast.success(`Version v${selectedVersion} is now LIVE / Active (effective ${publishDate})!`);
       setIsActiveVersion(true);
       setActiveVersionNum(selectedVersion);
@@ -479,21 +566,38 @@ const PricingSettingsPage: React.FC = () => {
                                 ))}
                               </select>
                             ) : (
-                              <input
-                                type={field.type === 'number' ? 'number' : 'text'}
-                                step="any"
-                                min={field.min}
-                                max={field.max}
-                                value={val ?? ''}
-                                onChange={(e) =>
-                                  handleFieldChange(
-                                    def.key,
-                                    field.key,
-                                    field.type === 'number' ? Number(e.target.value) : e.target.value
-                                  )
-                                }
-                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-strokedark dark:bg-meta-4"
-                              />
+                              <>
+                                <input
+                                  type={field.type === 'number' ? 'number' : 'text'}
+                                  step="any"
+                                  min={field.min}
+                                  max={field.max}
+                                  value={val ?? ''}
+                                  onChange={(e) =>
+                                    handleFieldChange(
+                                      def.key,
+                                      field.key,
+                                      field.type === 'number'
+                                        ? (e.target.value === '' ? '' : Number(e.target.value))
+                                        : e.target.value
+                                    )
+                                  }
+                                  className={`rounded-lg border px-3 py-2 text-sm dark:bg-meta-4 ${
+                                    fieldErrors[`${def.key}.${field.key}`]
+                                      ? 'border-red-500 bg-red-50/40 focus:border-red-600'
+                                      : 'border-gray-300 bg-white dark:border-strokedark'
+                                  }`}
+                                />
+                                {fieldErrors[`${def.key}.${field.key}`] ? (
+                                  <span className="text-[11px] font-medium text-red-600">
+                                    {fieldErrors[`${def.key}.${field.key}`]}
+                                  </span>
+                                ) : field.type === 'number' && field.min !== undefined && field.max !== undefined ? (
+                                  <span className="text-[10px] text-gray-400">
+                                    Allowed: {field.min} – {field.max}{field.unit ? ` ${field.unit}` : ''}
+                                  </span>
+                                ) : null}
+                              </>
                             )}
                           </div>
                         );

@@ -320,6 +320,14 @@ const NewOffer = ({ display, job, onclose }) => {
   };
 
   const onSubmit = (data) => {
+    const missingReasonIdx = (data?.items || []).findIndex(
+      (it) => Boolean(it?.manualOverride) && !String(it?.manualReason || '').trim()
+    );
+    if (missingReasonIdx !== -1) {
+      toast.error(`Line ${missingReasonIdx + 1}: Manual override requires an explanation/reason.`);
+      return;
+    }
+
     let finalData = {
       ...data,
       sendEmail,
@@ -747,7 +755,7 @@ const NewOffer = ({ display, job, onclose }) => {
                   />
                 </div>
 
-                {/* Optional + Remove button */}
+                {/* Optional + Override + Remove button */}
                 <div className="col-span-1 md:col-span-1 flex items-center justify-end md:justify-center gap-1.5">
                   <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Allow customer to toggle this line on/off">
                     <input
@@ -756,6 +764,15 @@ const NewOffer = ({ display, job, onclose }) => {
                       {...register(`items.${index}.isOptional`)}
                     />
                     <span>Opt</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 cursor-pointer select-none" title="Manual price override (reason required)">
+                    <input
+                      type="checkbox"
+                      aria-label={`Item ${index + 1} Manual Override`}
+                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500/20 cursor-pointer"
+                      {...register(`items.${index}.manualOverride`)}
+                    />
+                    <span>Ovr</span>
                   </label>
                   <button
                     type="button"
@@ -766,6 +783,20 @@ const NewOffer = ({ display, job, onclose }) => {
                     <DeleteOutlineIcon fontSize="small" />
                   </button>
                 </div>
+                {Boolean(watch(`items.${index}.manualOverride`)) && (
+                  <div className="col-span-1 md:col-span-12 pt-2 border-t border-amber-100 dark:border-slate-800">
+                    <label className="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1">
+                      Manual Override Reason *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Explain why this line item price was manually overridden..."
+                      aria-label={`Item ${index + 1} Manual Override Reason`}
+                      className="w-full rounded-lg border border-amber-300 bg-amber-50/40 dark:bg-boxdark px-3 py-1.5 text-xs focus:outline-none focus:border-amber-500"
+                      {...register(`items.${index}.manualReason`)}
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>

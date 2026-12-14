@@ -596,17 +596,40 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                                 className="col-span-1 p-3 shadow font-medium"
                                 {...register(`offer.items.${index}.price`, { valueAsNumber: true })}
                             />
-                            <div className='col-span-1'>
+                            <div className='col-span-1 flex items-center gap-1'>
                                 <Checkbox
                                     checked={items?.[index]?.enabled !== false && items?.[index]?.enabled !== 'false'}
                                     onChange={(e) => setValue(`offer.items.${index}.enabled`, e.target.checked, { shouldDirty: true })}
                                     className="text-blue"
                                     color="primary"
                                 />
+                                <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 cursor-pointer select-none" title="Manual price override (reason required)">
+                                    <input
+                                        type="checkbox"
+                                        aria-label={`Offer item ${index + 1} Manual Override`}
+                                        checked={Boolean(items?.[index]?.manualOverride)}
+                                        onChange={(e) => setValue(`offer.items.${index}.manualOverride`, e.target.checked, { shouldDirty: true })}
+                                    />
+                                    <span>Ovr</span>
+                                </label>
                                 <IconButton onClick={() => remove(index)}>
                                     <DeleteIcon className="text-red" />
                                 </IconButton>
                             </div>
+                            {Boolean(items?.[index]?.manualOverride) && (
+                                <div className="col-span-8 pb-2">
+                                    <input
+                                        type="text"
+                                        placeholder="Manual Override Reason * (required when Override is enabled)"
+                                        aria-label={`Offer item ${index + 1} Manual Override Reason`}
+                                        className="w-full p-2.5 border border-amber-300 bg-amber-50/40 rounded text-xs font-medium"
+                                        {...register(`offer.items.${index}.manualReason`, {
+                                            validate: (val) =>
+                                                !items?.[index]?.manualOverride || Boolean(String(val || '').trim()) || 'Override reason is required',
+                                        })}
+                                    />
+                                </div>
+                            )}
                         </div>
                     ))}
                     <button

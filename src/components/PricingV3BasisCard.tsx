@@ -21,6 +21,7 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
   const { userData, isAdmin }: any = useContext(UserContext) || {};
   const [loading, setLoading] = useState(false);
   const [localApproval, setLocalApproval] = useState<any>(marginApproval);
+  const [showInternalSources, setShowInternalSources] = useState(false);
 
   const activeApproval = localApproval || marginApproval;
   const canApprove = Boolean(isAdmin || userData?.role === 'Admin');
@@ -67,14 +68,14 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
               <div className="text-gray-500">Fixed Price</div>
               <div className="font-bold text-gray-900">€{calculationBasis.fixedPriceShown}</div>
               <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
-                src: marge (v{calculationBasis.settingsVersion || 3})
+                src: {calculationBasis.amountSources?.vastShow?.sourceKey || 'comm.marge'} (v{calculationBasis.amountSources?.vastShow?.version || calculationBasis.settingsVersion || 3})
               </div>
             </div>
             <div className="rounded bg-white p-2.5 border border-gray-100">
               <div className="text-gray-500">Cost Price (Ex VAT)</div>
               <div className="font-bold text-gray-900">€{calculationBasis.costPriceExclVat}</div>
               <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
-                src: loon_en_brandstof (v{calculationBasis.settingsVersion || 3})
+                src: {calculationBasis.amountSources?.kost?.sourceKey || 'arbeid.loon'} (v{calculationBasis.amountSources?.kost?.version || calculationBasis.settingsVersion || 3})
               </div>
             </div>
             <div className="rounded bg-white p-2.5 border border-gray-100">
@@ -83,7 +84,7 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
                 {calculationBasis.crew} crew • {calculationBasis.trucks}× {calculationBasis.truck}
               </div>
               <div className="mt-0.5 font-mono text-[10px] text-indigo-600">
-                src: wagens.{calculationBasis.truck || 'bak'} (v{calculationBasis.settingsVersion || 3})
+                src: {calculationBasis.amountSources?.truckCost?.sourceKey || `wagens.${calculationBasis.truck || 'bak'}`} (v{calculationBasis.amountSources?.truckCost?.version || calculationBasis.settingsVersion || 3})
               </div>
             </div>
             <div className="rounded bg-white p-2.5 border border-gray-100">
@@ -96,6 +97,47 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
               </div>
             </div>
           </div>
+
+          {Array.isArray(calculationBasis.internalBreakdown) && calculationBasis.internalBreakdown.length > 0 && (
+            <div className="mt-2.5 rounded border border-indigo-100 bg-white p-2.5">
+              <button
+                type="button"
+                onClick={() => setShowInternalSources((prev) => !prev)}
+                className="flex w-full items-center justify-between text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+              >
+                <span>
+                  Internal Calculation Sources ({calculationBasis.internalBreakdown.length} amounts • v{calculationBasis.settingsVersion || 3})
+                </span>
+                <span>{showInternalSources ? 'Hide' : 'Show'}</span>
+              </button>
+              {showInternalSources && (
+                <div className="mt-2 max-h-56 overflow-y-auto overflow-x-auto">
+                  <table className="w-full text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-gray-200 uppercase text-gray-500">
+                        <th className="py-1.5 pr-2">Component</th>
+                        <th className="py-1.5 pr-2 text-right">Amount</th>
+                        <th className="py-1.5 pr-2 text-right">Selling</th>
+                        <th className="py-1.5 pr-2">Source Key</th>
+                        <th className="py-1.5 text-right">Version</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {calculationBasis.internalBreakdown.map((row: any) => (
+                        <tr key={row.id}>
+                          <td className="py-1 pr-2 font-medium text-gray-800">{row.label}</td>
+                          <td className="py-1 pr-2 text-right font-mono text-gray-700">€{Number(row.amount || 0).toFixed(2)}</td>
+                          <td className="py-1 pr-2 text-right font-mono text-gray-700">€{Number(row.sellingAmount || 0).toFixed(2)}</td>
+                          <td className="py-1 pr-2 font-mono text-indigo-700">{row.sourceKey}</td>
+                          <td className="py-1 text-right font-mono text-gray-600">{row.versionLabel || `v${row.version}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 
