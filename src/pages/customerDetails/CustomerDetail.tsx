@@ -117,7 +117,7 @@ const CustomerDetail = () => {
                     <DocumentSeleted id={id} />
                 )}
                 {selectedTab === 2 && (
-                    <CommunicationLog id={id} />
+                    <CommunicationLog id={id} entityType="customer" />
                 )}
                 {selectedTab === 3 && (
                     <EmailLayout customerId={id} />

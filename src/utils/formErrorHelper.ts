@@ -26,12 +26,62 @@ export function flattenFormErrors(errors: Record<string, any> | undefined, prefi
   return result;
 }
 
+export interface HandleFormValidationOptions {
+  fallbackMessage?: string;
+}
+
+function isElementVisible(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el instanceof HTMLInputElement && el.type === 'hidden') return false;
+  if (typeof window !== 'undefined') {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return el.getClientRects().length > 0;
+}
+
+function findVisibleBySelector(selector: string): HTMLElement | null {
+  try {
+    const matches = document.querySelectorAll(selector);
+    for (const el of Array.from(matches)) {
+      if (isElementVisible(el)) return el;
+    }
+  } catch {
+    // ignore invalid CSS selectors
+  }
+  return null;
+}
+
+function findFirstVisibleErrorTarget(flat: FlatFormError[]): HTMLElement | null {
+  for (const err of flat) {
+    if (!err.path) continue;
+    const escaped = CSS.escape(err.path);
+    const byDataAttr = findVisibleBySelector(`[data-field-name="${escaped}"]`);
+    if (byDataAttr) return byDataAttr;
+
+    const byName = findVisibleBySelector(`[name="${escaped}"]`);
+    if (byName) return byName;
+  }
+
+  return findVisibleBySelector(
+    '[aria-invalid="true"], .border-rose-500, .border-red-500, .text-rose-500, [role="alert"]'
+  );
+}
+
 /**
- * Shows a toast summary of validation errors and scrolls/focuses the first invalid field.
+ * Shows a toast summary of validation errors and scrolls/focuses the first visible invalid field.
  */
-export function handleFormValidationErrors(errors: Record<string, any>): FlatFormError[] {
+export function handleFormValidationErrors(
+  errors: Record<string, any>,
+  options?: HandleFormValidationOptions
+): FlatFormError[] {
   const flat = flattenFormErrors(errors);
-  if (flat.length === 0) return flat;
+  if (flat.length === 0) {
+    if (options?.fallbackMessage) {
+      toast.error(options.fallbackMessage, { autoClose: 4000 });
+    }
+    return flat;
+  }
 
   const preview = flat
     .slice(0, 3)
@@ -43,24 +93,21 @@ export function handleFormValidationErrors(errors: Record<string, any>): FlatFor
   });
 
   if (typeof document !== 'undefined') {
+    // Wait two animation frames so React finishes rendering [role="alert"] and error classes before scrolling.
     requestAnimationFrame(() => {
-      const firstPath = flat[0]?.path;
-      const byName = firstPath
-        ? (document.querySelector(`[name="${CSS.escape(firstPath)}"]`) as HTMLElement | null)
-        : null;
-      const target =
-        byName ||
-        (document.querySelector('[aria-invalid="true"], .border-rose-500, .border-red-500, .text-rose-500, [role="alert"]') as HTMLElement | null);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (typeof target.focus === 'function') {
-          try {
-            target.focus({ preventScroll: true });
-          } catch {
-            // ignore non-focusable elements
+      requestAnimationFrame(() => {
+        const target = findFirstVisibleErrorTarget(flat);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (typeof target.focus === 'function') {
+            try {
+              target.focus({ preventScroll: true });
+            } catch {
+              // ignore non-focusable elements
+            }
           }
         }
-      }
+      });
     });
   }
 

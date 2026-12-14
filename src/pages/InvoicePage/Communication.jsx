@@ -22,7 +22,7 @@ import {
 } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
 
-const CommunicationLog = ({ id }) => {
+const CommunicationLog = ({ id, entityType = 'invoice' }) => {
     const {
         register,
         handleSubmit,
@@ -35,27 +35,29 @@ const CommunicationLog = ({ id }) => {
     const [activeFilter, setActiveFilter] = useState("all");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const targetEntityId = Id || id;
+
     const LogsHandler = async (formData) => {
         try {
             setIsSubmitting(true);
-            const response = await axios.post(apiPath + "/api/logCommunication", formData);
+            await axios.post(apiPath + "/api/logCommunication", formData);
             closePayModal();
-            handleAllLogs();
+            setPage(1);
+            handleAllLogs(1, activeFilter);
         } catch (error) {
-            console.error("Error recording payment", error.message);
+            console.error("Error recording communication", error.message);
         } finally {
             setIsSubmitting(false);
         }
     };
 
     const onSubmit = (formData) => {
-        if (Id) {
-            let finalData = { ...formData, invoiceId: Id };
-            LogsHandler(finalData);
-        } else {
-            let finalData = { ...formData, invoiceId: id };
-            LogsHandler(finalData);
-        }
+        if (!targetEntityId) return;
+        const payload =
+            entityType === 'customer'
+                ? { ...formData, customerId: targetEntityId }
+                : { ...formData, invoiceId: targetEntityId };
+        LogsHandler(payload);
     };
 
     const openPayModal = () => {
@@ -70,13 +72,64 @@ const CommunicationLog = ({ id }) => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalLog, setTotalLog] = useState(0);
+    const [typeCounts, setTypeCounts] = useState({ all: 0, email: 0, call: 0, sms: 0, whatsapp: 0 });
 
-    const handleAllLogs = async (targetPage = page) => {
+    const handleAllLogs = async (targetPage = page, targetFilter = activeFilter) => {
+        if (!targetEntityId) {
+            setData([]);
+            setTotalPages(1);
+            setTotalLog(0);
+            setTypeCounts({ all: 0, email: 0, call: 0, sms: 0, whatsapp: 0 });
+            return;
+        }
         try {
-            const response = await axios.get(`${apiPath}/api/logCommunicationList?invoiceId=${Id ? Id : id}&page=${targetPage}&limit=5`);
-            setData(response["data"]?.logList || []);
-            setTotalPages(Math.max(1, Number(response["data"]?.totalPages || 1)));
-            setTotalLog(Number(response["data"]?.totalLog || 0));
+            const params = new URLSearchParams({
+                page: String(targetPage),
+                limit: '5',
+            });
+            if (entityType === 'customer') {
+                params.set('customerId', String(targetEntityId));
+                // Include invoiceId for backward compatibility with older customer logs saved under invoiceId.
+                params.set('invoiceId', String(targetEntityId));
+            } else {
+                params.set('invoiceId', String(targetEntityId));
+            }
+            if (targetFilter && targetFilter !== 'all') {
+                params.set('communicationType', targetFilter);
+            }
+
+            const response = await axios.get(`${apiPath}/api/logCommunicationList?${params.toString()}`);
+            const resData = response?.data || {};
+            const list = Array.isArray(resData.logList) ? resData.logList : [];
+            const nextTotalLog = Number(resData.totalLog || 0);
+            const allLogsCount = Number(resData.allTotalLog ?? (targetFilter === 'all' ? nextTotalLog : typeCounts.all));
+
+            setData(list);
+            setTotalPages(Math.max(1, Number(resData.totalPages || 1)));
+            setTotalLog(nextTotalLog);
+
+            if (resData.typeCounts && typeof resData.typeCounts === 'object') {
+                setTypeCounts({
+                    all: Number(resData.typeCounts.all ?? allLogsCount),
+                    email: Number(resData.typeCounts.email || 0),
+                    call: Number(resData.typeCounts.call || 0),
+                    sms: Number(resData.typeCounts.sms || 0),
+                    whatsapp: Number(resData.typeCounts.whatsapp || 0),
+                });
+            } else {
+                const pageCounts = { email: 0, call: 0, sms: 0, whatsapp: 0 };
+                list.forEach((item) => {
+                    const t = (item.communicationType || 'email').toLowerCase();
+                    if (pageCounts[t] !== undefined) pageCounts[t]++;
+                });
+                setTypeCounts((prev) => ({
+                    all: allLogsCount,
+                    email: targetFilter === 'all' ? pageCounts.email : prev.email,
+                    call: targetFilter === 'all' ? pageCounts.call : prev.call,
+                    sms: targetFilter === 'all' ? pageCounts.sms : prev.sms,
+                    whatsapp: targetFilter === 'all' ? pageCounts.whatsapp : prev.whatsapp,
+                }));
+            }
         } catch (err) {
             console.error(err.message);
         }
@@ -92,9 +145,10 @@ const CommunicationLog = ({ id }) => {
         });
     };
 
-    useEffect(() => { 
-        handleAllLogs(); 
-    }, [Id, id]);
+    useEffect(() => {
+        setPage(1);
+        handleAllLogs(1, activeFilter);
+    }, [Id, id, entityType]);
 
     const getTypeMeta = (type) => {
         const lower = (type || "").toLowerCase();
@@ -141,14 +195,13 @@ const CommunicationLog = ({ id }) => {
         return data.filter(item => (item.communicationType || "email").toLowerCase() === activeFilter);
     }, [data, activeFilter]);
 
-    const filterCounts = useMemo(() => {
-        const counts = { all: data?.length || 0, email: 0, call: 0, sms: 0, whatsapp: 0 };
-        data?.forEach(item => {
-            const t = (item.communicationType || "email").toLowerCase();
-            if (counts[t] !== undefined) counts[t]++;
-        });
-        return counts;
-    }, [data]);
+    const filterCounts = useMemo(() => ({
+        all: Number(typeCounts.all ?? totalLog ?? data?.length ?? 0),
+        email: Number(typeCounts.email || 0),
+        call: Number(typeCounts.call || 0),
+        sms: Number(typeCounts.sms || 0),
+        whatsapp: Number(typeCounts.whatsapp || 0),
+    }), [typeCounts, totalLog, data]);
 
     return (
         <div className="w-full max-w-6xl mx-auto py-2 px-1 sm:px-4">
@@ -167,6 +220,7 @@ const CommunicationLog = ({ id }) => {
                 </div>
 
                 <button
+                    type="button"
                     onClick={openPayModal}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 shadow-md shadow-indigo-500/20 active:scale-[0.98] transition-all"
                 >
@@ -185,8 +239,13 @@ const CommunicationLog = ({ id }) => {
                     { id: "sms", label: "SMS", count: filterCounts.sms }
                 ].map(filter => (
                     <button
+                        type="button"
                         key={filter.id}
-                        onClick={() => setActiveFilter(filter.id)}
+                        onClick={() => {
+                            setActiveFilter(filter.id);
+                            setPage(1);
+                            handleAllLogs(1, filter.id);
+                        }}
                         className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                             activeFilter === filter.id
                                 ? 'bg-slate-900 text-white shadow-sm'
@@ -239,7 +298,7 @@ const CommunicationLog = ({ id }) => {
                                         </div>
                                         <div>
                                             <div className="flex items-center gap-2">
-                                                <span className="font-bold text-slate-900 text-sm">{item.sender || "System User"}</span>
+                                                <span className="font-bold text-slate-900 text-sm">{item.sender || item.recipient || "System User"}</span>
                                                 <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${meta.pillBg}`}>
                                                     {meta.label}
                                                 </span>
@@ -253,7 +312,7 @@ const CommunicationLog = ({ id }) => {
                                 </div>
 
                                 <div className="pl-13 text-slate-700 text-sm leading-relaxed whitespace-pre-wrap bg-slate-50/60 p-3.5 rounded-xl border border-slate-100">
-                                    {item.message}
+                                    {item.message || item.notes || ""}
                                 </div>
                             </div>
                         );

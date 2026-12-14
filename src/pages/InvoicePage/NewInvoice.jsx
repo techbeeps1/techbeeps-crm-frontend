@@ -508,7 +508,7 @@ const NewInvoice = () => {
                     </div>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit, handleFormValidationErrors)} className="space-y-6">
+                <form noValidate onSubmit={handleSubmit(onSubmit, handleFormValidationErrors)} className="space-y-6">
                     {Object.keys(errors).length > 0 && (
                         <div
                             role="alert"
@@ -610,6 +610,11 @@ const NewInvoice = () => {
                                             placeholder="Search client by name, email, or phone..."
                                             error={!!errors.customer}
                                             size="small"
+                                            inputProps={{
+                                                ...params.inputProps,
+                                                'data-field-name': 'customer',
+                                                'aria-invalid': !!errors.customer,
+                                            }}
                                             sx={{
                                                 '& .MuiOutlinedInput-root': {
                                                     borderRadius: '0.75rem',
@@ -667,6 +672,8 @@ const NewInvoice = () => {
                                     Package <span className="text-rose-500">*</span>
                                 </label>
                                 <select
+                                    data-field-name="package"
+                                    aria-invalid={!!errors.package}
                                     value={selectedPackageId}
                                     onChange={(e) => handlePackageChange(e.target.value)}
                                     className={`w-full p-2.5 rounded-xl border ${errors.package
@@ -719,6 +726,8 @@ const NewInvoice = () => {
                                     Financial Template <span className="text-rose-500">*</span>
                                 </label>
                                 <select
+                                    data-field-name="financialTemplate"
+                                    aria-invalid={!!errors.financialTemplate}
                                     value={selectedTemplate}
                                     onChange={(e) => handleTemplateChange(e.target.value)}
                                     className={`w-full p-2.5 rounded-xl border ${errors.financialTemplate
