@@ -12,6 +12,7 @@ import {
   MdTune
 } from 'react-icons/md';
 import { useCurrency } from '../../../utils/currencyUtil';
+import { formatDynamicFieldLabel } from '../../../utils/labelUtil';
 
 const OffersForm = ({ register, errors, type, watch, setValue }) => {
   const { symbol: currencySymbol } = useCurrency();
@@ -215,14 +216,16 @@ const OffersForm = ({ register, errors, type, watch, setValue }) => {
             {/* Dynamic Template Fields */}
             {selectedTemplate && inputField && inputField.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {inputField.map((field, index) => (
+                {inputField.map((field, index) => {
+                  const displayLabel = formatDynamicFieldLabel(field.label, field.name);
+                  return (
                   <div key={index}>
                     <label className="block text-xs font-semibold text-black dark:text-white mb-1">
-                      {field.label}
+                      {displayLabel}
                     </label>
                     <input
                       {...register(`${type}_${field.name}`)}
-                      placeholder={field.label}
+                      placeholder={displayLabel}
                       type={field.type}
                       className="w-full bg-white dark:bg-form-input text-black dark:text-white rounded-xl border border-stroke dark:border-strokedark py-2 px-3.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-xs font-medium"
                     />
@@ -230,7 +233,8 @@ const OffersForm = ({ register, errors, type, watch, setValue }) => {
                       <p className="text-meta-1 text-xs mt-1">Field is required</p>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

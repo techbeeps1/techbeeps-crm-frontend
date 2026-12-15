@@ -192,9 +192,12 @@ const SignUp: React.FC<SignUpProps> = ({ signup, setsignup }) => {
               </label>
               <div className="relative">
                 <input
-                  {...register("password", { required: "Password is required" })}
+                  {...register("password", {
+                    required: "Password is required",
+                    validate: (value) => validatePassword(value) || true,
+                  })}
                   type={passwordVisible ? "text" : "password"}
-                  placeholder="Enter your password"
+                  placeholder="Enter your password (min. 12 characters)"
                   className="w-full rounded-lg border border-stroke bg-transparent py-4 pl-6 pr-10 outline-none focus:border-primary focus-visible:shadow-none dark:border-form-strokedark dark:bg-form-input dark:focus:border-primary"
                 />
                 <span

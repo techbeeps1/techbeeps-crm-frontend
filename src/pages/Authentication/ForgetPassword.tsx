@@ -217,7 +217,7 @@ const ResetPassword: React.FC<ResetPasswordProps> = ({ handler }) => {
             <input
               {...register('new_password', {
                 required: 'New Password is required',
-                minLength: { value: 6, message: 'Minimum 6 characters required' },
+                validate: (value) => validatePassword(value) || true,
               })}
               type={newpasswordVisible ? 'text' : 'password'}
               placeholder="••••••••••••"

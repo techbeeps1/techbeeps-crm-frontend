@@ -19,6 +19,7 @@ import {
 import ModulePermissionsSelector, { ALL_MODULE_IDS } from './ModulePermissionsSelector';
 import { useCurrency } from '../utils/currencyUtil';
 import { parseDutchName } from '../utils/phoneUtil';
+import LookupStatusBadge, { runDutchAddressLookup } from '../components/common/DutchPostcodeLookup';
 
 const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
   const { symbol: currencySymbol } = useCurrency();
@@ -27,6 +28,7 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
     handleSubmit,
     register,
     reset,
+    setValue,
     formState: { errors },
     watch,
   } = useForm({
@@ -35,12 +37,15 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
       skills: [],
       role: '',
       access: ['Dashboard'],
+      country: 'Netherlands',
     },
   });
 
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState(null);
 
   const notify = (message) => toast.success(message);
   const notifyError = (message) =>
@@ -63,7 +68,7 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
       houseNumber: userData.houseNumber || '',
       postcode: userData.postCode || '',
       addition: userData.addition || '',
-      country: userData.country || '',
+      country: userData.country || 'Netherlands',
       city: userData.city || '',
       inservice: userData.inservice?.split('T')[0] || '',
       outservice: userData.outofservice?.split('T')[0] || '',
@@ -93,7 +98,22 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
       documentNumber: userData.documentNumber || '',
     };
     reset(defaultValues);
+    setLookupStatus(null);
   }, [userData, reset, open]);
+
+  const handleAddressLookup = async () => {
+    setLookupLoading(true);
+    try {
+      await runDutchAddressLookup({
+        watch,
+        setValue,
+        setStatus: setLookupStatus,
+        defaultCountry: 'Netherlands',
+      });
+    } finally {
+      setLookupLoading(false);
+    }
+  };
 
   const handleNext = () => {
     handleSubmit(() => {
@@ -406,8 +426,72 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
                   {/* Step 1: Address */}
                   {activeStep === 1 && (
                     <div className="space-y-4">
+                      {/* Postcode first, then House Number & Addition -> auto-fills Street & City */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="sm:col-span-2">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Postcode <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 1012 NX"
+                            {...register('postcode', {
+                              required: 'Postcode is required',
+                              onBlur: handleAddressLookup,
+                            })}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                          />
+                          {errors.postcode && (
+                            <p className="text-rose-500 text-xs mt-1">
+                              {errors.postcode.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            House Number <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 42"
+                            {...register('houseNumber', {
+                              required: 'House number is required',
+                              onBlur: handleAddressLookup,
+                            })}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                          />
+                          {errors.houseNumber && (
+                            <p className="text-rose-500 text-xs mt-1">
+                              {errors.houseNumber.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            Addition (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. A, Bis"
+                            {...register('addition', {
+                              onBlur: handleAddressLookup,
+                            })}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
+                          />
+                        </div>
+                      </div>
+
+                      {lookupLoading && (
+                        <p className="text-[11px] font-medium text-primary animate-pulse">
+                          Looking up address via PDOK...
+                        </p>
+                      )}
+                      {!lookupLoading && <LookupStatusBadge status={lookupStatus} />}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
                           <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                             Street <span className="text-rose-500">*</span>
                           </label>
@@ -424,56 +508,6 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
 
                         <div>
                           <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            House Number <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 42"
-                            {...register('houseNumber', { required: 'House number is required' })}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
-                          />
-                          {errors.houseNumber && (
-                            <p className="text-rose-500 text-xs mt-1">
-                              {errors.houseNumber.message}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            Addition (Optional)
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. A, Bis"
-                            {...register('addition')}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            Postcode <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 1012 NX"
-                            {...register('postcode', { required: 'Postcode is required' })}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
-                          />
-                          {errors.postcode && (
-                            <p className="text-rose-500 text-xs mt-1">
-                              {errors.postcode.message}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                             City <span className="text-rose-500">*</span>
                           </label>
                           <input
@@ -486,29 +520,29 @@ const EditEmployee = ({ handler, userData, skills, licenses, countries }) => {
                             <p className="text-rose-500 text-xs mt-1">{errors.city.message}</p>
                           )}
                         </div>
+                      </div>
 
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            Country <span className="text-rose-500">*</span>
-                          </label>
-                          <select
-                            {...register('country', { required: 'Country is required' })}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer"
-                          >
-                            <option value="" disabled>
-                              Select Country
-                            </option>
-                            {countries &&
-                              countries.map((country, index) => (
-                                <option key={index} value={country.name}>
-                                  {country.name}
-                                </option>
-                              ))}
-                          </select>
-                          {errors.country && (
-                            <p className="text-rose-500 text-xs mt-1">{errors.country.message}</p>
-                          )}
-                        </div>
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                          Country <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          {...register('country', { required: 'Country is required' })}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs cursor-pointer"
+                        >
+                          <option value="" disabled>
+                            Select Country
+                          </option>
+                          {countries &&
+                            countries.map((country, index) => (
+                              <option key={index} value={country.name}>
+                                {country.name}
+                              </option>
+                            ))}
+                        </select>
+                        {errors.country && (
+                          <p className="text-rose-500 text-xs mt-1">{errors.country.message}</p>
+                        )}
                       </div>
                     </div>
                   )}

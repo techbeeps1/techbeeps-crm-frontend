@@ -23,6 +23,7 @@ import InvoicePopup from './Invoicing';
 import LinkQuotePopup from '../Quotes/LinkQuotePopup';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 import { formatDateOnly } from '../../utils/timezoneUtil';
+import { formatLabel } from '../../utils/labelUtil';
 
 const Invoice = ({ data, notes, fetchInvoice }) => {
   const { Id } = useParams();
@@ -569,10 +570,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
             {Object.entries(data.jobinput)
               .filter(([key]) => key !== '_id')
               .map(([key, value]) => {
-                const formattedKey = key
-                  .replace(/([A-Z])/g, ' $1')
-                  .replace(/^./, (str) => str.toUpperCase())
-                  .trim();
+                const formattedKey = formatLabel(key) || key;
                 return (
                   <div
                     key={key}

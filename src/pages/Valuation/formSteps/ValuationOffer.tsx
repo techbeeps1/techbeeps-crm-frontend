@@ -11,6 +11,7 @@ import { useDynamicTaxOptions } from '../../../utils/taxCatalog';
 import { generateTargetLines, reconcilePackageLines, deriveComponentId } from '../../../utils/packageLineRebuilder';
 import { convertToTimeFormat, handleTimeToQuantity } from '../../../utils/timeUtil';
 import { getDefaultVatBasis } from '../../../utils/availableSettingsCache';
+import { formatDynamicFieldLabel } from '../../../utils/labelUtil';
 
 
 const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appendedItemsRef, rooms, selectedServices }) => {
@@ -489,18 +490,21 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
 
                 {selectedTemplate ? inputField && (
                     <div className="flex mt-2 mb-5" style={{ flexWrap: "wrap", gap: "16px" }}>
-                        {inputField.map((field: any, index: number) => (
-                            <div key={index} style={{ width: "49.44%" }} className=''>
-                                <label className="block text-lg text-black font-medium pb-2">{field.label}</label>
-                                <input
-                                    {...register(`offer.jobinput.${field.name}`, { required: field.required })}
-                                    placeholder={field.label}
-                                    type={field.type}
-                                    className="w-full p-3 shadow"
-                                />
-                                {errors[`jobinput.${field.name}`] && <p className="text-red-500 text-md">Field is required</p>}
-                            </div>
-                        ))}
+                        {inputField.map((field: any, index: number) => {
+                            const displayLabel = formatDynamicFieldLabel(field.label, field.name);
+                            return (
+                                <div key={index} style={{ width: "49.44%" }} className=''>
+                                    <label className="block text-lg text-black font-medium pb-2">{displayLabel}</label>
+                                    <input
+                                        {...register(`offer.jobinput.${field.name}`, { required: field.required })}
+                                        placeholder={displayLabel}
+                                        type={field.type}
+                                        className="w-full p-3 shadow"
+                                    />
+                                    {errors[`jobinput.${field.name}`] && <p className="text-red-500 text-md">Field is required</p>}
+                                </div>
+                            );
+                        })}
                     </div>
                 ) : ""}
                 <div className="mb-4">

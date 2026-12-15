@@ -3,6 +3,7 @@ import axios from 'axios';
 import { apiPath } from '../../../../apiPath';
 import { Dialog } from '@mui/material';
 import Inputfieldfrom from './Inputfieldfrom';
+import { formatDynamicFieldLabel } from '../../../utils/labelUtil';
 import {
   MdAdd,
   MdEdit,
@@ -312,7 +313,7 @@ const AppointmentType: React.FC<{ inputFor: string }> = ({ inputFor }) => {
                   >
                     <div>
                       <p className="text-xs font-bold text-black dark:text-white">
-                        {item.label}
+                        {formatDynamicFieldLabel(item.label, item.name)}
                       </p>
                       <p className="text-[11px] font-mono text-slate-500">
                         name: {item.name}

@@ -22,6 +22,7 @@ import InvoicePopup from '../InvoicePage/Invoicing';
 import LinkQuotePopup from './LinkQuotePopup';
 import { toast } from 'react-toastify';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
+import { formatLabel } from '../../utils/labelUtil';
 
 const Offer = ({ data, notes, fetchInvoice }) => {
   const { Id } = useParams();
@@ -989,10 +990,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
             {Object.entries(data.jobinput)
               .filter(([key]) => key !== '_id')
               .map(([key, value]) => {
-                const formattedKey = key
-                  .replace(/([A-Z])/g, ' $1')
-                  .replace(/^./, (str) => str.toUpperCase())
-                  .trim();
+                const formattedKey = formatLabel(key) || key;
 
                 return (
                   <div key={key} className="bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800 text-xs">

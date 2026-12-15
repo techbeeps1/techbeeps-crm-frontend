@@ -26,6 +26,7 @@ import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 import { useDynamicTaxOptions } from '../../utils/taxCatalog';
 import { calculateCommercialTotals } from '../../utils/moneyCalculator';
 import { useIsMobile } from '../../functions/isMobile';
+import { formatDynamicFieldLabel } from '../../utils/labelUtil';
 
 const EditInvoice = () => {
     const { id } = useContext(UserContext) || {};
@@ -871,15 +872,16 @@ const EditInvoice = () => {
                                 </h5>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     {inputFields.map((field, index) => {
-                                        const isMoverField = field.name === 'movers' || (field.label || '').toLowerCase().includes('mover');
+                                        const displayLabel = formatDynamicFieldLabel(field.label, field.name);
+                                        const isMoverField = field.name === 'movers' || displayLabel.toLowerCase().includes('mover');
                                         return (
                                         <div key={index}>
                                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                                {field.label} {field.required && <span className="text-rose-500">*</span>}
+                                                {displayLabel} {field.required && <span className="text-rose-500">*</span>}
                                             </label>
                                             <input
                                                 {...register(`jobinput_${field.name}`, {
-                                                    required: field.required ? `${field.label} is required` : false,
+                                                    required: field.required ? `${displayLabel} is required` : false,
                                                     validate: isMoverField
                                                         ? (val) => {
                                                             if (val === '' || val === undefined || val === null) return true;
@@ -888,7 +890,7 @@ const EditInvoice = () => {
                                                         }
                                                         : undefined,
                                                 })}
-                                                placeholder={field.label}
+                                                placeholder={displayLabel}
                                                 type={isMoverField ? 'number' : (field.type || 'text')}
                                                 min={isMoverField ? 1 : undefined}
                                                 className="w-full p-2.5 rounded-xl border border-slate-200/80 dark:border-strokedark bg-white dark:bg-boxdark text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"

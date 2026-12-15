@@ -6,6 +6,7 @@ import { MobileDatePicker , TimePicker } from '@mui/x-date-pickers';
 import EditIcon from '@mui/icons-material/Edit';
 import axios from 'axios';
 import { apiPath } from '../../../../apiPath';
+import { formatDynamicFieldLabel } from '../../../utils/labelUtil';
 
 const TimeSlots = ({ availableTimes, Data, previousData ,selectedDate}) => {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -433,7 +434,7 @@ const TimeSlots = ({ availableTimes, Data, previousData ,selectedDate}) => {
                 {relatedFields ? relatedFields.map((item, index) => (
                   <div key={index} style={{ flex: '1 0 48%' }}>
                     <TextField
-                      label={item.label}
+                      label={formatDynamicFieldLabel(item.label, item.name)}
                       type={item.type}
                       variant="standard"
                       fullWidth
