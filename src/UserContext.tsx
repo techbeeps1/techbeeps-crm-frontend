@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useEffect, useRef, useState, ReactNode } from "react";
 import axios from "axios";
 import { apiPath, chatApiPath, chatWsUrl } from "../apiPath.tsx";
 import { setSystemTimezone } from "./utils/timezoneUtil";
@@ -65,6 +65,18 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [wsToken, setWsToken] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<Array<{ userId: string; username: string }>>([]);
+  const httpOnlineUsersRef = useRef<Array<{ userId: string; username: string }>>([]);
+  const wsOnlineUsersRef = useRef<Array<{ userId: string; username: string }>>([]);
+
+  const mergeOnlineUsers = () => {
+    const map = new Map<string, { userId: string; username: string }>();
+    for (const u of [...httpOnlineUsersRef.current, ...wsOnlineUsersRef.current]) {
+      if (u?.userId) {
+        map.set(String(u.userId), { userId: String(u.userId), username: u.username || 'User' });
+      }
+    }
+    setOnlineUsers(Array.from(map.values()));
+  };
 
   // Clean up any legacy token left in localStorage (X-02)
   useEffect(() => {
@@ -116,7 +128,8 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
           .post(`${apiPath}/api/chat/ping`, {}, { withCredentials: true })
           .then((pingRes) => {
             if (Array.isArray(pingRes.data?.onlineUsers)) {
-              setOnlineUsers(pingRes.data.onlineUsers);
+              httpOnlineUsersRef.current = pingRes.data.onlineUsers;
+              mergeOnlineUsers();
             }
           })
           .catch(() => {});
@@ -224,7 +237,8 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
         try {
           const data = JSON.parse(ev.data);
           if ('online' in data && Array.isArray(data.online)) {
-            setOnlineUsers(data.online);
+            wsOnlineUsersRef.current = data.online;
+            mergeOnlineUsers();
           }
         } catch (e) {}
       });
@@ -265,13 +279,15 @@ export function UserContextProvider({ children }: UserContextProviderProps) {
         .post(`${apiPath}/api/chat/ping`, {}, { withCredentials: true })
         .then((res) => {
           if (!cancelled && Array.isArray(res.data?.onlineUsers)) {
-            setOnlineUsers(res.data.onlineUsers);
+            httpOnlineUsersRef.current = res.data.onlineUsers;
+            mergeOnlineUsers();
           }
         })
         .catch(() => {});
     };
 
-    const interval = setInterval(sendHeartbeat, 25000);
+    sendHeartbeat();
+    const interval = setInterval(sendHeartbeat, 15000);
     return () => {
       cancelled = true;
       clearInterval(interval);

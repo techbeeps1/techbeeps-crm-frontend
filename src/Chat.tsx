@@ -65,6 +65,8 @@ export default function Chat() {
 
   const divUnderMessages = useRef<HTMLDivElement | null>(null);
   const totalPeopleRef = useRef<Record<string, User>>({});
+  const wsOnlineRef = useRef<User[]>([]);
+  const dbOnlineRef = useRef<User[]>([]);
 
   const location = useLocation();
 
@@ -79,8 +81,9 @@ export default function Chat() {
 
   // Sync with global onlineUsers from UserContext
   useEffect(() => {
-    if (onlineUsers && onlineUsers.length > 0) {
-      showOnlinePeople(onlineUsers as any);
+    if (Array.isArray(onlineUsers)) {
+      dbOnlineRef.current = onlineUsers as any;
+      rebuildOnlinePeople();
     }
   }, [onlineUsers]);
 
@@ -148,7 +151,8 @@ export default function Chat() {
     try {
       const messageData = JSON.parse(ev.data);
       if ('online' in messageData) {
-        showOnlinePeople(messageData.online);
+        wsOnlineRef.current = Array.isArray(messageData.online) ? messageData.online : [];
+        rebuildOnlinePeople();
       } else if ('text' in messageData) {
         if (messageData.sender === selectedUserId) {
           setMessagesPerUser((prev) => {
@@ -169,6 +173,10 @@ export default function Chat() {
     } catch (e) {
       console.error("Error processing incoming WebSocket message", e);
     }
+  }
+
+  function rebuildOnlinePeople() {
+    showOnlinePeople([...(dbOnlineRef.current || []), ...(wsOnlineRef.current || [])]);
   }
 
   function showOnlinePeople(peopleArray: User[]) {
@@ -241,49 +249,7 @@ export default function Chat() {
       return;
     }
 
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      const messageData = {
-        recipient: selectedUserId,
-        sender: id,
-        text: newMessageText,
-        file,
-      };
-      ws.send(JSON.stringify(messageData));
-
-      if (file) {
-        setTimeout(() => {
-          axios
-            .get(`${chatApiPath}/messages/${selectedUserId}`, { withCredentials: true })
-            .then((res) => {
-              setMessagesPerUser((prev: any) => ({
-                ...prev,
-                [selectedUserId!]: uniqBy(res.data, '_id'),
-              }));
-            })
-            .catch(() => {});
-        }, 400);
-      } else {
-        setMessagesPerUser((prev) => {
-          const updatedMessages = [
-            ...(prev[selectedUserId!] || []),
-            {
-              text: newMessageText,
-              sender: id!,
-              recipient: selectedUserId!,
-              _id: Date.now().toString(),
-            },
-          ];
-          return {
-            ...prev,
-            [selectedUserId!]: uniqBy(updatedMessages, '_id'),
-          };
-        });
-        setNewMessageText('');
-      }
-      return;
-    }
-
-    // Reliable HTTP fallback when WebSocket is disconnected (e.g. serverless Vercel)
+    // Always persist via HTTP API so delivery & DB state work reliably on both localhost and Vercel serverless
     try {
       const res = await axios.post(
         `${chatApiPath}/messages`,
@@ -345,7 +311,7 @@ export default function Chat() {
     if (div) {
       div.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [messagesPerUser[selectedUserId!]]);
+  }, [selectedUserId, messagesPerUser[selectedUserId!]?.length]);
 
   const [contactsLoading, setContactsLoading] = useState(true);
 
@@ -360,18 +326,16 @@ export default function Chat() {
       setAllPeople(allMap);
       totalPeopleRef.current = allMap;
 
-      const mergedOnline: Array<{ userId: string; username: string }> = [
-        ...(Array.isArray(onlineUsers) ? onlineUsers : []),
-        ...peopleList
-          .filter((p) => p?.isOnline && p?._id)
-          .map((p) => ({ userId: String(p._id), username: p.username })),
-      ];
-
-      if (mergedOnline.length > 0) {
-        showOnlinePeople(mergedOnline as any);
-      } else {
-        setOfflinePeople(allMap);
+      const dbActive = peopleList
+        .filter((p) => p?.isOnline && p?._id)
+        .map((p) => ({ userId: String(p._id), username: p.username }));
+      if (dbActive.length > 0) {
+        dbOnlineRef.current = dbActive as any;
       }
+      if (Array.isArray(onlineUsers) && onlineUsers.length > 0) {
+        dbOnlineRef.current = uniqBy([...(dbOnlineRef.current || []), ...(onlineUsers as any)], 'userId');
+      }
+      rebuildOnlinePeople();
     };
 
     const loadContacts = async () => {
@@ -418,10 +382,19 @@ export default function Chat() {
         .get(`${chatApiPath}/messages/${selectedUserId}`, { withCredentials: true })
         .then((res) => {
           const list = Array.isArray(res.data) ? res.data : [];
-          setMessagesPerUser((prev: any) => ({
-            ...prev,
-            [selectedUserId!]: uniqBy(list, '_id'),
-          }));
+          const uniqueList = uniqBy(list, '_id');
+          setMessagesPerUser((prev: any) => {
+            const current = prev[selectedUserId!] || [];
+            const prevLast = current[current.length - 1]?._id;
+            const nextLast = uniqueList[uniqueList.length - 1]?._id;
+            if (current.length === uniqueList.length && prevLast === nextLast) {
+              return prev;
+            }
+            return {
+              ...prev,
+              [selectedUserId!]: uniqueList,
+            };
+          });
 
           const unread = list.filter(
             (message: Message) =>
@@ -457,20 +430,25 @@ export default function Chat() {
       fetchUnreadMessages();
     }, 600);
 
-    // Poll active conversation & presence every 4s when WebSocket is not OPEN
+    const refreshPresence = () => {
+      axios
+        .post(`${chatApiPath}/ping`, {}, { withCredentials: true })
+        .then((res) => {
+          if (Array.isArray(res.data?.onlineUsers)) {
+            dbOnlineRef.current = res.data.onlineUsers;
+            rebuildOnlinePeople();
+          }
+        })
+        .catch(() => {});
+    };
+
+    refreshPresence();
+
+    // Unconditionally poll active conversation & presence every 3s so messages & online status stay live even when WS is unauthenticated/disconnected
     const pollInterval = setInterval(() => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) {
-        fetchConversation();
-        axios
-          .post(`${chatApiPath}/ping`, {}, { withCredentials: true })
-          .then((res) => {
-            if (Array.isArray(res.data?.onlineUsers)) {
-              showOnlinePeople(res.data.onlineUsers);
-            }
-          })
-          .catch(() => {});
-      }
-    }, 4000);
+      fetchConversation();
+      refreshPresence();
+    }, 3000);
 
     return () => {
       clearTimeout(timer);
