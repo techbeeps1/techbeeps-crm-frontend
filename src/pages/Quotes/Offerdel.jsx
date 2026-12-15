@@ -13,7 +13,21 @@ import GifBoxOutlined from '@mui/icons-material/GifBoxOutlined';
 import ApprovalOutlined from '@mui/icons-material/ApprovalOutlined';
 import HistoryIcon from '@mui/icons-material/History';
 import CloseIcon from '@mui/icons-material/Close';
-import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, IconButton } from '@mui/material';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import BlockIcon from '@mui/icons-material/Block';
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  IconButton,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  ListItemText,
+  Divider,
+} from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiPath } from '../../../apiPath';
 import axios from 'axios';
@@ -40,6 +54,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
   const [openRevokeModal, setOpenRevokeModal] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
   const [revokeSubmitting, setRevokeSubmitting] = useState(false);
+  const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
   const { symbol: currencySymbol } = useCurrency();
 
   const { role, userData, isAdmin } = useContext(UserContext) || {};
@@ -319,38 +334,17 @@ const Offer = ({ data, notes, fetchInvoice }) => {
 
       {/* Top Action Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-6 border-b border-slate-200 dark:border-strokedark">
-        <div className="flex items-center gap-3">
-          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && !['Rejected', 'Declined', 'Revoked'].includes(data.Status) && (
-            <button
-              type="button"
-              onClick={() => setOpenRejectModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <CloseIcon fontSize="small" />
-              <span>Reject Quote</span>
-            </button>
-          )}
-
-          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && data.Status !== 'Revoked' && (
-            <button
-              type="button"
-              onClick={() => setOpenRevokeModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <span>Revoke Quote</span>
-            </button>
-          )}
-
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all cursor-pointer shadow-xs"
+            className="w-10 h-10 shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-all cursor-pointer shadow-xs"
           >
             <KeyboardBackspaceIcon fontSize="small" />
           </button>
 
-          <div>
-            <div className="flex items-center gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 Quotation #{data.index || 'N/A'}
               </h1>
@@ -363,114 +357,194 @@ const Offer = ({ data, notes, fetchInvoice }) => {
         </div>
 
         {/* Action Buttons Bar */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={downloadInvoice}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-          >
-            <PictureAsPdfIcon fontSize="small" />
-            <span>Download PDF</span>
-          </button>
+        {(() => {
+          const canCreateRevision = isUserAdmin && !data.isSuperseded;
+          const canOnSiteAccept = isUserAdmin && data.Status !== 'Accepted';
+          const canRejectQuote =
+            isUserAdmin &&
+            data.Status !== 'Accepted' &&
+            !data.isSuperseded &&
+            !['Rejected', 'Declined', 'Revoked'].includes(data.Status);
+          const canRevokeQuote =
+            isUserAdmin &&
+            data.Status !== 'Accepted' &&
+            !data.isSuperseded &&
+            data.Status !== 'Revoked';
+          const hasMoreActions =
+            canCreateRevision || canOnSiteAccept || canRejectQuote || canRevokeQuote;
 
-          <button
-            type="button"
-            onClick={() => setOpenPopup(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-          >
-            <SendIcon fontSize="small" />
-            <span>{data.Status === 'Sent' ? 'Resend Quotation' : 'Send Quotation'}</span>
-          </button>
+          return (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={downloadInvoice}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              >
+                <PictureAsPdfIcon fontSize="small" />
+                <span>Download PDF</span>
+              </button>
 
-          {isUserAdmin && !data.job && (
-            <LinkQuotePopup
-              type={'quotes'}
-              quotationData={data}
-              fetchInvoice={fetchInvoice}
-            />
-          )}
+              <button
+                type="button"
+                onClick={() => setOpenPopup(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              >
+                <SendIcon fontSize="small" />
+                <span>{data.Status === 'Sent' ? 'Resend Quotation' : 'Send Quotation'}</span>
+              </button>
 
-          {isUserAdmin && (
-            <button
-              type="button"
-              disabled={data.Status === 'Accepted' || data.isSuperseded}
-              title={
-                data.Status === 'Accepted'
-                  ? 'Accepted quotation is frozen. Click "Create Revision" to propose changes.'
-                  : data.isSuperseded
-                  ? 'Superseded quotation cannot be edited. Please view active revision.'
-                  : 'Edit Offer'
-              }
-              onClick={() => {
-                if (data.Status === 'Accepted' || data.isSuperseded) return;
-                navigate(`/offer/${Id}`);
-              }}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border font-bold text-xs transition-all ${
-                data.Status === 'Accepted' || data.isSuperseded
-                  ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 pointer-events-auto'
-                  : 'border-slate-200 dark:border-strokedark text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
-              }`}
-            >
-              <EditIcon fontSize="small" />
-              <span>Edit</span>
-            </button>
-          )}
+              {isUserAdmin && !data.job && (
+                <LinkQuotePopup
+                  type={'quotes'}
+                  quotationData={data}
+                  fetchInvoice={fetchInvoice}
+                />
+              )}
 
-          {isUserAdmin && !data.isSuperseded && (
-            <button
-              type="button"
-              onClick={handleCreateRevision}
-              disabled={revising}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <HistoryIcon fontSize="small" />
-              <span>{revising ? 'Revising...' : 'Create Revision'}</span>
-            </button>
-          )}
+              {isUserAdmin && (
+                <button
+                  type="button"
+                  disabled={data.Status === 'Accepted' || data.isSuperseded}
+                  title={
+                    data.Status === 'Accepted'
+                      ? 'Accepted quotation is frozen. Click "Create Revision" under More Actions to propose changes.'
+                      : data.isSuperseded
+                      ? 'Superseded quotation cannot be edited. Please view active revision.'
+                      : 'Edit Offer'
+                  }
+                  onClick={() => {
+                    if (data.Status === 'Accepted' || data.isSuperseded) return;
+                    navigate(`/offer/${Id}`);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-bold text-xs transition-all ${
+                    data.Status === 'Accepted' || data.isSuperseded
+                      ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 pointer-events-auto'
+                      : 'border-slate-200 dark:border-strokedark text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
+                  }`}
+                >
+                  <EditIcon fontSize="small" />
+                  <span>Edit</span>
+                </button>
+              )}
 
-          {isUserAdmin && data.Status !== 'Accepted' && (
-            <button
-              type="button"
-              onClick={() => {
-                setOnSiteCustomerName(clientFullName);
-                setOpenOnSiteModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <ApprovalOutlined fontSize="small" />
-              <span>On-Site Acceptance</span>
-            </button>
-          )}
+              {hasMoreActions && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => setActionsAnchorEl(e.currentTarget)}
+                    aria-haspopup="menu"
+                    aria-expanded={Boolean(actionsAnchorEl)}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-strokedark bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all cursor-pointer"
+                  >
+                    <span>More Actions</span>
+                    <KeyboardArrowDownIcon fontSize="small" />
+                  </button>
 
-          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && !['Rejected', 'Declined', 'Revoked'].includes(data.Status) && (
-            <button
-              type="button"
-              onClick={() => setOpenRejectModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <CloseIcon fontSize="small" />
-              <span>Reject Quote</span>
-            </button>
-          )}
+                  <Menu
+                    anchorEl={actionsAnchorEl}
+                    open={Boolean(actionsAnchorEl)}
+                    onClose={() => setActionsAnchorEl(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    PaperProps={{
+                      sx: {
+                        mt: 1,
+                        minWidth: 210,
+                        borderRadius: '12px',
+                        boxShadow: '0 10px 30px rgba(15, 23, 42, 0.14)',
+                        border: '1px solid rgba(226, 232, 240, 0.9)',
+                      },
+                    }}
+                  >
+                    {canCreateRevision && (
+                      <MenuItem
+                        disabled={revising}
+                        onClick={() => {
+                          setActionsAnchorEl(null);
+                          handleCreateRevision();
+                        }}
+                      >
+                        <ListItemIcon>
+                          <HistoryIcon fontSize="small" className="text-indigo-600" />
+                        </ListItemIcon>
+                        <ListItemText
+                          primary={revising ? 'Revising...' : 'Create Revision'}
+                          primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }}
+                        />
+                      </MenuItem>
+                    )}
 
-          {isUserAdmin && data.Status !== 'Accepted' && !data.isSuperseded && data.Status !== 'Revoked' && (
-            <button
-              type="button"
-              onClick={() => setOpenRevokeModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold text-xs shadow-sm transition-all cursor-pointer"
-            >
-              <span>Revoke Quote</span>
-            </button>
-          )}
+                    {canOnSiteAccept && (
+                      <MenuItem
+                        onClick={() => {
+                          setActionsAnchorEl(null);
+                          setOnSiteCustomerName(clientFullName);
+                          setOpenOnSiteModal(true);
+                        }}
+                      >
+                        <ListItemIcon>
+                          <ApprovalOutlined fontSize="small" className="text-purple-600" />
+                        </ListItemIcon>
+                        <ListItemText
+                          primary="On-Site Acceptance"
+                          primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }}
+                        />
+                      </MenuItem>
+                    )}
 
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs transition-all cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
+                    {(canCreateRevision || canOnSiteAccept) && (canRejectQuote || canRevokeQuote) && (
+                      <Divider />
+                    )}
+
+                    {canRejectQuote && (
+                      <MenuItem
+                        onClick={() => {
+                          setActionsAnchorEl(null);
+                          setOpenRejectModal(true);
+                        }}
+                        sx={{ color: '#e11d48' }}
+                      >
+                        <ListItemIcon>
+                          <CloseIcon fontSize="small" sx={{ color: '#e11d48' }} />
+                        </ListItemIcon>
+                        <ListItemText
+                          primary="Reject Quote"
+                          primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }}
+                        />
+                      </MenuItem>
+                    )}
+
+                    {canRevokeQuote && (
+                      <MenuItem
+                        onClick={() => {
+                          setActionsAnchorEl(null);
+                          setOpenRevokeModal(true);
+                        }}
+                        sx={{ color: '#b45309' }}
+                      >
+                        <ListItemIcon>
+                          <BlockIcon fontSize="small" sx={{ color: '#b45309' }} />
+                        </ListItemIcon>
+                        <ListItemText
+                          primary="Revoke Quote"
+                          primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }}
+                        />
+                      </MenuItem>
+                    )}
+                  </Menu>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-strokedark text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs transition-all cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          );
+        })()}
 
         <InvoicePopup
           type={'quote'}

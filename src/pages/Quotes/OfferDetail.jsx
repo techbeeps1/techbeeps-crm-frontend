@@ -181,6 +181,7 @@ const OfferDetail = () => {
                 quoteId={data?._id}
                 calculationBasis={data?.calculationBasis}
                 marginApproval={data?.marginApproval}
+                overrideReason={data?.overrideReason}
                 onApprovalUpdated={() => fetchInvoice()}
               />
               <Offer fetchInvoice={fetchInvoice} data={data} notes={notes} />

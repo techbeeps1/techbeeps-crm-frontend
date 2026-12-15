@@ -161,6 +161,9 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         },
       };
 
+      setValue('pricingJob', jobPayload, { shouldDirty: false });
+      setValue('pricingJobError', '', { shouldDirty: false });
+
       try {
         const [calcRes, advRes] = await Promise.all([
           axios.post(`${apiPath}/api/pricing-v3/calculate`, { job: jobPayload }),
@@ -168,14 +171,17 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         ]);
         if (calcRes.data?.calculation) {
           setCalcData(calcRes.data.calculation);
-          setValue('pricingJob', jobPayload, { shouldDirty: false });
           onEngineV3Calculated?.(calcRes.data.calculation);
         }
         if (advRes.data?.advice) {
           setAdviceData(advRes.data.advice);
         }
       } catch (err: any) {
-        setErrorMsg(err?.response?.data?.message || 'Unable to compute Engine v3 preview');
+        const msg = err?.response?.data?.message || 'Unable to compute Engine v3 preview';
+        setErrorMsg(msg);
+        if (err?.response?.status === 400) {
+          setValue('pricingJobError', msg, { shouldDirty: false });
+        }
       } finally {
         setLoading(false);
       }

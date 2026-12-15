@@ -202,6 +202,8 @@ const Editoffer = ({ display, offer, onclose }) => {
       setSupersededByQuote(invoiceData?.supersededBy);
       setValue('discount', invoiceData?.discount);
       setValue('discount_description', invoiceData?.discount_description);
+      setValue('manualOverride', Boolean(invoiceData?.manualOverride));
+      setValue('overrideReason', invoiceData?.overrideReason || '');
       setVatSelected(invoiceData?.vat || (await getDefaultVatBasis()));
       setValue('ignoreRules', invoiceData?.ignoreRules);
       if (invoiceData?.expire_date) {
@@ -221,6 +223,9 @@ const Editoffer = ({ display, offer, onclose }) => {
             quantity: (item?.quantity !== undefined && item?.quantity !== null && item?.quantity !== '') ? Number(item.quantity) : 1,
             btw: item?.btw || '',
             price: item?.price || 0,
+            isOptional: Boolean(item?.isOptional),
+            manualOverride: Boolean(item?.manualOverride),
+            manualReason: item?.manualReason || '',
           });
         });
       }
@@ -380,6 +385,10 @@ const Editoffer = ({ display, offer, onclose }) => {
   }
 
   const onSubmit = (data) => {
+    if (Boolean(data?.manualOverride) && !String(data?.overrideReason || '').trim()) {
+      toast.error('Per-job manual override requires an explanation/reason.');
+      return;
+    }
     const missingReasonIdx = (data?.items || []).findIndex(
       (it) => Boolean(it?.manualOverride) && !String(it?.manualReason || '').trim()
     );
@@ -726,9 +735,9 @@ const Editoffer = ({ display, offer, onclose }) => {
           <div className="hidden md:grid grid-cols-12 gap-3 pb-2 border-b border-slate-200 dark:border-strokedark text-xs font-bold text-slate-500 uppercase tracking-wider">
             <div className="col-span-3">Sales Group *</div>
             <div className="col-span-3">Description</div>
-            <div className="col-span-2">Quantity</div>
+            <div className="col-span-1">Qty</div>
             <div className="col-span-2">BTW (Tax)</div>
-            <div className="col-span-1">Price ($)</div>
+            <div className="col-span-2">Price ({currencySymbol})</div>
             <div className="col-span-1 text-center">Remove</div>
           </div>
 
@@ -794,7 +803,7 @@ const Editoffer = ({ display, offer, onclose }) => {
                 </div>
 
                 {/* Quantity */}
-                <div className="col-span-1 md:col-span-2">
+                <div className="col-span-1 md:col-span-1">
                   <label className="md:hidden text-xs font-bold text-slate-500 uppercase mb-1 block">
                     Quantity
                   </label>
@@ -835,7 +844,7 @@ const Editoffer = ({ display, offer, onclose }) => {
                 </div>
 
                 {/* Price */}
-                <div className="col-span-1 md:col-span-1">
+                <div className="col-span-1 md:col-span-2">
                   <label className="md:hidden text-xs font-bold text-slate-500 uppercase mb-1 block">
                     Price
                   </label>
@@ -856,35 +865,39 @@ const Editoffer = ({ display, offer, onclose }) => {
                   />
                 </div>
 
-                {/* Optional + Override + Remove button */}
-                <div className="col-span-1 md:col-span-1 flex items-center justify-end md:justify-center gap-1.5">
-                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Allow customer to toggle this line on/off">
+                {/* Remove button */}
+                <div className="col-span-1 md:col-span-1 flex items-center justify-end md:justify-center">
+                  <button
+                    type="button"
+                    onClick={() => remove(index)}
+                    className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0"
+                    title="Remove Item"
+                    aria-label={`Remove Item ${index + 1}`}
+                  >
+                    <DeleteOutlineIcon fontSize="small" />
+                  </button>
+                </div>
+
+                {/* Line Options strip (separate row so it never overlaps Price) */}
+                <div className="col-span-1 md:col-span-12 flex flex-wrap items-center gap-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Allow customer to toggle this line on/off">
                     <input
                       type="checkbox"
                       aria-label={`Item ${index + 1} Optional`}
                       className="rounded border-slate-300 text-primary focus:ring-primary/20 cursor-pointer"
                       {...register(`items.${index}.isOptional`)}
                     />
-                    <span>Opt</span>
+                    <span>Optional item (customer can toggle)</span>
                   </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 cursor-pointer select-none" title="Manual price override (reason required)">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-400 cursor-pointer select-none" title="Manual price override (reason required)">
                     <input
                       type="checkbox"
                       aria-label={`Item ${index + 1} Manual Override`}
                       className="rounded border-slate-300 text-amber-600 focus:ring-amber-500/20 cursor-pointer"
                       {...register(`items.${index}.manualOverride`)}
                     />
-                    <span>Ovr</span>
+                    <span>Override line price (reason required)</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => remove(index)}
-                    className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                    title="Remove Item"
-                    aria-label={`Remove Item ${index + 1}`}
-                  >
-                    <DeleteOutlineIcon fontSize="small" />
-                  </button>
                 </div>
                 {Boolean(items?.[index]?.manualOverride) && (
                   <div className="col-span-1 md:col-span-12 pt-2 border-t border-amber-100 dark:border-slate-800">
@@ -901,6 +914,11 @@ const Editoffer = ({ display, offer, onclose }) => {
                           !items?.[index]?.manualOverride || Boolean(String(val || '').trim()) || 'Override reason is required',
                       })}
                     />
+                    {errors?.items?.[index]?.manualReason && (
+                      <p className="text-rose-500 text-xs mt-1 font-medium">
+                        {errors.items[index].manualReason.message}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -969,6 +987,45 @@ const Editoffer = ({ display, offer, onclose }) => {
                 }}
                 {...register('discount', { valueAsNumber: true, min: 0, max: 100 })}
               />
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 dark:border-strokedark space-y-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  aria-label="Per-Job Manual Price Override"
+                  className="h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500/20 cursor-pointer"
+                  {...register('manualOverride')}
+                />
+                <span>Per-Job Manual Override (Reason Required)</span>
+              </label>
+
+              {Boolean(watch('manualOverride')) && (
+                <div>
+                  <label className="block text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1">
+                    Override Reason <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Explain why this quotation price or configuration is overridden..."
+                    aria-label="Per-Job Override Reason"
+                    className={`w-full rounded-xl border ${
+                      errors.overrideReason ? 'border-rose-500' : 'border-amber-300'
+                    } bg-amber-50/40 dark:bg-boxdark px-3.5 py-2 text-sm focus:outline-none focus:border-amber-500 font-medium`}
+                    {...register('overrideReason', {
+                      validate: (val) =>
+                        !watch('manualOverride') ||
+                        Boolean(String(val || '').trim()) ||
+                        'Override reason is required when manual override is enabled',
+                    })}
+                  />
+                  {errors.overrideReason && (
+                    <p className="text-rose-500 text-xs mt-1 font-medium">
+                      {errors.overrideReason.message}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

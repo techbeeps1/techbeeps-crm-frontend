@@ -685,8 +685,8 @@ const ValuationPage: React.FC = () => {
       }
     } catch (error: any) {
       const errMsg =
-        error?.response?.data?.error ||
         error?.response?.data?.message ||
+        error?.response?.data?.error ||
         error?.message ||
         'Failed to submit valuation. Please try again.';
       notifyError(errMsg);
@@ -696,6 +696,11 @@ const ValuationPage: React.FC = () => {
     }
   };
   const onSubmit = (data: any) => {
+    if (data.pricingJobError) {
+      notifyError(data.pricingJobError);
+      return;
+    }
+
     const filteredData = selectedRoom.map(({ _id, ...item }: any) => ({
       ...item,
       roomId: _id,
@@ -712,6 +717,15 @@ const ValuationPage: React.FC = () => {
         cubicMeter: material.cubicMeter,
         name: material.name,
       }));
+
+    const syncedPricingJob = data.pricingJob
+      ? {
+          ...data.pricingJob,
+          ...(data.venster ? { venster: data.venster } : {}),
+          ...(data.overnachten ? { overnachten: data.overnachten } : {}),
+        }
+      : undefined;
+
     postData({
       notes: data.notes,
       jobId: OpenId,
@@ -726,6 +740,9 @@ const ValuationPage: React.FC = () => {
       knownAddress: data.knownAddress,
       signWithCustomer: data.signWithCustomer,
       sendImmediately: data.sendImmediately,
+      venster: data.venster,
+      overnachten: data.overnachten,
+      ...(syncedPricingJob ? { pricingJob: syncedPricingJob } : {}),
       services: (Array.isArray(selectedServices) ? selectedServices : [])
         .map((service: any) => (typeof service === 'object' && service !== null ? (service._id || service.id) : service))
         .filter(Boolean),
