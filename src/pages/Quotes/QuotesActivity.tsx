@@ -23,6 +23,16 @@ import { apiPath } from "../../../apiPath";
 import { toast } from 'react-toastify';
 import Loader from "../../common/Loader";
 import { sanitizeHtml } from "../../utils/sanitizeUtil";
+import { getEmailStatusMeta } from "../../utils/emailStatusUtil";
+
+interface EmailMeta {
+  status?: string;
+  errorReason?: string;
+  deliveredAt?: string;
+  bouncedAt?: string;
+  bounceType?: string;
+  sentAt?: string;
+}
 
 interface Activity {
   _id?: string;
@@ -34,6 +44,7 @@ interface Activity {
   status?: string;
   sender: string;
   email: string;
+  emailMeta?: EmailMeta;
   actor?: string;
   actorName?: string;
   action?: string;
@@ -128,12 +139,31 @@ const QuotesActivity: React.FC<{ invoiceData: any }> = ({ invoiceData }) => {
     }
 
     if (activity.email || status.includes('email') || title.includes('email')) {
+      if (activity.emailMeta?.status) {
+        const meta = getEmailStatusMeta(activity.emailMeta.status);
+        return {
+          icon: meta.isFailed ? <WarningIcon style={{ fontSize: 18 }} /> : <CheckCircleIcon style={{ fontSize: 18 }} />,
+          iconBg: meta.isFailed
+            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+            : 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800',
+          badge: meta.label,
+          badgeColor: meta.badgeClass,
+        };
+      }
+      if (status === 'error') {
+        return {
+          icon: <WarningIcon style={{ fontSize: 18 }} />,
+          iconBg: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800',
+          badge: 'Failed (Bounced)',
+          badgeColor: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300',
+        };
+      }
       return {
         icon: <CheckCircleIcon style={{ fontSize: 18 }} />,
         iconBg: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800',
 
-        badge: 'Success',
-        badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
+        badge: 'Sent',
+        badgeColor: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300'
       };
 
     }
@@ -355,12 +385,32 @@ const QuotesActivity: React.FC<{ invoiceData: any }> = ({ invoiceData }) => {
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-500">To:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">{emailData?.recipient || 'N/A'}</span>
+                  {emailData && (() => {
+                    const meta = getEmailStatusMeta(emailData.status);
+                    return (
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeClass}`}>
+                        {meta.label}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 {showDetails && (
                   <div className="pt-2 border-t border-slate-200 dark:border-slate-700 text-slate-500 text-[11px] space-y-1">
                     <p><strong className="text-slate-700 dark:text-slate-300">Message ID:</strong> {emailData?._id}</p>
-                    <p><strong className="text-slate-700 dark:text-slate-300">Delivered:</strong> {formatDate(emailData?.sentAt)}</p>
+                    <p><strong className="text-slate-700 dark:text-slate-300">Sent:</strong> {formatDate(emailData?.sentAt)}</p>
+                    {emailData?.status === 'DELIVERED' && emailData?.deliveredAt && (
+                      <p className="text-emerald-700 dark:text-emerald-300">
+                        <strong>Delivered:</strong> {formatDate(emailData.deliveredAt)}
+                      </p>
+                    )}
+                    {emailData?.status === 'FAILED' && (
+                      <p className="text-rose-700 dark:text-rose-300">
+                        <strong>Failed / Bounced{emailData?.bounceType ? ` (${emailData.bounceType})` : ''}:</strong>{' '}
+                        {emailData?.bouncedAt ? `${formatDate(emailData.bouncedAt)} — ` : ''}
+                        {emailData?.errorReason || 'Recipient bounced or rejected'}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

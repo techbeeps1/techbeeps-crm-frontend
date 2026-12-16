@@ -53,13 +53,22 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
   const notifyError = (msg) => toast.error(msg, { autoClose: 2000 });
   const notifySuccess = (msg) => toast.success(msg, { autoClose: 2000 });
 
-  const handleDownload = async (fileUrl) => {
+  const ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'];
+
+  const handleDownload = async (doc) => {
     try {
-      const response = await fetch(fileUrl);
+      let downloadUrl = doc?.presignedUrl;
+      if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+        const presignRes = await axios.get(`${apiPath}/api/document/presigned/${doc?._id}`);
+        downloadUrl = presignRes?.data?.presignedUrl;
+      }
+      if (!downloadUrl) throw new Error('Presigned download URL unavailable');
+
+      const response = await fetch(downloadUrl);
       if (!response.ok) throw new Error('Failed to fetch file');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
-      const fileName = fileUrl.split('/').pop();
+      const fileName = doc?.fileName || doc?.path?.split('/').pop() || 'document';
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', fileName);
@@ -114,6 +123,15 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
 
   const validateAndSetFile = (selectedFile) => {
     if (!selectedFile) return false;
+
+    const ext = String(selectedFile.name || '').split('.').pop()?.toLowerCase() || '';
+    if (!ext || !ALLOWED_EXTENSIONS.includes(ext)) {
+      notifyError(`File type ".${ext || 'unknown'}" is not allowed. Allowed: ${ALLOWED_EXTENSIONS.join(', ')}`);
+      setFile(null);
+      const fileInput = document.getElementById('dtFileInput');
+      if (fileInput) fileInput.value = '';
+      return false;
+    }
 
     if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
       notifyError(`File size exceeds maximum limit of ${MAX_FILE_SIZE_MB} MB (${formatSize(selectedFile.size)}). Please choose a file up to ${MAX_FILE_SIZE_MB} MB.`);
@@ -416,7 +434,7 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
                         <td className="dt-date">{formatDate(doc.createdAt)}</td>
                         <td>
                           <div className="dt-actions">
-                            <button className="dt-btn dl" onClick={() => handleDownload(doc.path)}>
+                            <button className="dt-btn dl" onClick={() => handleDownload(doc)}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                               </svg>
@@ -465,7 +483,7 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
                   id="dtFileInput"
                   style={{ display: 'none' }}
                   onChange={handleFileSelect}
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.svg,.zip,.rar"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"
                 />
                 <div className="dt-drop-icon">☁️</div>
                 <div className="dt-drop-text">Drag &amp; Drop your file here</div>

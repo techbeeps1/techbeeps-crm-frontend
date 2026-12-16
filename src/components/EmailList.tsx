@@ -17,6 +17,7 @@ import {
 import axios from 'axios';
 import { apiPath } from '../../apiPath';
 import { sanitizeHtml } from '../utils/sanitizeUtil';
+import { getEmailStatusMeta } from '../utils/emailStatusUtil';
 
 interface EmailItemProps {
     fetchEmails: any;
@@ -26,6 +27,11 @@ interface EmailItemProps {
     message: string;
     time: string;
     recipient: string;
+    status?: string;
+    errorReason?: string;
+    deliveredAt?: string;
+    bouncedAt?: string;
+    bounceType?: string;
 }
 
 const EmailItem: React.FC<EmailItemProps> = ({ 
@@ -35,8 +41,14 @@ const EmailItem: React.FC<EmailItemProps> = ({
     subject, 
     message, 
     time, 
-    recipient 
+    recipient,
+    status,
+    errorReason,
+    deliveredAt,
+    bouncedAt,
+    bounceType,
 }) => {
+    const statusMeta = getEmailStatusMeta(status);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [showDetails, setShowDetails] = useState(true);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -136,9 +148,12 @@ const EmailItem: React.FC<EmailItemProps> = ({
 
                 {/* Subject & Preview */}
                 <div className="col-span-8 sm:col-span-8 pr-2">
-                    <div className="flex items-center gap-2 mb-0.5">
+                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                         <span className="text-xs font-bold text-slate-900 truncate">
                             {subject || "(No Subject)"}
+                        </span>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusMeta.badgeClass}`}>
+                            {statusMeta.label}
                         </span>
                         {recived_from && (
                             <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 truncate max-w-[150px]">
@@ -147,7 +162,9 @@ const EmailItem: React.FC<EmailItemProps> = ({
                         )}
                     </div>
                     <p className="text-xs text-slate-500 line-clamp-1 group-hover:text-slate-700 transition-colors">
-                        {bodyText ? `${bodyText}...` : 'No preview available'}
+                        {statusMeta.isFailed && errorReason
+                            ? `Delivery failed: ${errorReason}`
+                            : (bodyText ? `${bodyText}...` : 'No preview available')}
                     </p>
                 </div>
 
@@ -219,21 +236,44 @@ const EmailItem: React.FC<EmailItemProps> = ({
                         </div>
 
                         {showDetails && (
-                            <div className="pt-4 mt-4 border-t border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                                    <span className="text-slate-400 font-medium">To:</span>
-                                    <span className="text-slate-900 bg-white px-2 py-1 rounded-md border border-slate-200/80">{recipient || 'N/A'}</span>
+                            <div className="pt-4 mt-4 border-t border-slate-200/60 space-y-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+                                        <span className="text-slate-400 font-medium">To:</span>
+                                        <span className="text-slate-900 bg-white px-2 py-1 rounded-md border border-slate-200/80">{recipient || 'N/A'}</span>
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusMeta.badgeClass}`}>
+                                            {statusMeta.label}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <button
+                                            onClick={() => deleteEmail(id)}
+                                            disabled={isDeleting}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
+                                        >
+                                            <MdDeleteOutline className="w-4 h-4" />
+                                            <span>{isDeleting ? "Deleting..." : "Delete Email"}</span>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div>
-                                    <button
-                                        onClick={() => deleteEmail(id)}
-                                        disabled={isDeleting}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
-                                    >
-                                        <MdDeleteOutline className="w-4 h-4" />
-                                        <span>{isDeleting ? "Deleting..." : "Delete Email"}</span>
-                                    </button>
-                                </div>
+                                {statusMeta.isDelivered && deliveredAt && (
+                                    <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                                        <strong>Delivered at:</strong> {formatDate(deliveredAt)}
+                                    </div>
+                                )}
+                                {statusMeta.isFailed && (
+                                    <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 space-y-0.5">
+                                        <div>
+                                            <strong>Delivery Failed{bounceType ? ` (${bounceType})` : ''}:</strong>{' '}
+                                            {errorReason || 'Recipient bounced or rejected'}
+                                        </div>
+                                        {bouncedAt && (
+                                            <div className="text-[11px] text-rose-600">
+                                                Bounced at: {formatDate(bouncedAt)}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

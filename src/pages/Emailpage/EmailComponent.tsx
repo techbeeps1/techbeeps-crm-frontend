@@ -274,6 +274,11 @@ const EmailLayout = ({ customerId, offerId }: any) => {
                   message={email.htmlContent}
                   time={email.sentAt}
                   recipient={email.recipient}
+                  status={email.status}
+                  errorReason={email.errorReason}
+                  deliveredAt={email.deliveredAt}
+                  bouncedAt={email.bouncedAt}
+                  bounceType={email.bounceType}
                 />
               ))
             ) : (
