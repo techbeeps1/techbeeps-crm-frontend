@@ -3,7 +3,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { apiPath } from '../../apiPath';
 import { UserContext } from '../UserContext';
-import { MdAutoAwesome, MdWarning, MdCheckCircle, MdCancel } from 'react-icons/md';
+import { MdWarning, MdCheckCircle, MdCancel } from 'react-icons/md';
 
 interface PricingV3BasisCardProps {
   quoteId?: string;
@@ -62,7 +62,6 @@ const PricingV3BasisCard: React.FC<PricingV3BasisCardProps> = ({
     <div className="my-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <MdAutoAwesome className="text-lg text-indigo-600" />
           <h4 className="text-sm font-bold text-gray-900">Pricing Engine v3 — Calculation Basis</h4>
         </div>
         {calculationBasis?.vatTreatment && (

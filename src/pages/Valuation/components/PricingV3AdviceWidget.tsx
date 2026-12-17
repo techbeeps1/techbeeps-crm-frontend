@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { useFormContext } from 'react-hook-form';
 import { apiPath } from '../../../../apiPath';
-import { MdAutoAwesome, MdWarning, MdCheckCircle, MdLocalShipping, MdPeople } from 'react-icons/md';
+import { MdWarning, MdCheckCircle, MdLocalShipping, MdPeople } from 'react-icons/md';
 
 interface PricingV3AdviceWidgetProps {
   volumeM3?: number;
@@ -235,7 +235,6 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
     <div className="my-4 rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <MdAutoAwesome className="text-xl text-indigo-600" />
           <h3 className="text-sm font-bold text-gray-900">
             Pricing Engine v3 — Live Estimate &amp; Crew Advice
           </h3>

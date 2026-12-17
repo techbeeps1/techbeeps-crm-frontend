@@ -672,6 +672,40 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                             />
                         </div>
                     </div>
+                    <div className="mb-3 pt-2 border-t border-slate-200 space-y-2">
+                        <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                aria-label="Per-Job Manual Price Override"
+                                className="h-4 w-4 rounded border-amber-400 text-amber-600 cursor-pointer"
+                                {...register('offer.manualOverride')}
+                            />
+                            <span>Per-Job Manual Override (Reason Required)</span>
+                        </label>
+                        {Boolean(watch('offer.manualOverride')) && (
+                            <div>
+                                <input
+                                    type="text"
+                                    placeholder="Override Reason * (explain why this quotation price or configuration is overridden)"
+                                    aria-label="Per-Job Override Reason"
+                                    className={`w-full rounded border ${
+                                        errors?.offer?.overrideReason ? 'border-red-500' : 'border-amber-300'
+                                    } bg-amber-50/40 px-3 py-2 text-xs font-medium`}
+                                    {...register('offer.overrideReason', {
+                                        validate: (val: any) =>
+                                            !watch('offer.manualOverride') ||
+                                            Boolean(String(val || '').trim()) ||
+                                            'Override reason is required when manual override is enabled',
+                                    })}
+                                />
+                                {errors?.offer?.overrideReason && (
+                                    <p className="text-red-500 text-xs mt-1 font-medium">
+                                        {errors.offer.overrideReason.message}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
                     <input
                         type="hidden"
                         min={0}

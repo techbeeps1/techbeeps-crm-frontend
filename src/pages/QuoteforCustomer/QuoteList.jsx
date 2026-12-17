@@ -252,6 +252,25 @@ const QuoteList = ({ customerId }) => {
     );
   };
 
+  const getMarginApprovalBadge = (marginApproval) => {
+    if (!marginApproval?.required) return null;
+    if (marginApproval.status === 'PENDING') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+          Pending Margin Approval
+        </span>
+      );
+    }
+    if (marginApproval.status === 'REJECTED') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-300">
+          Margin Rejected
+        </span>
+      );
+    }
+    return null;
+  };
+
   if (loading) return <Loader />;
 
   if (error && (!data || data.length === 0)) {
@@ -467,7 +486,10 @@ const QuoteList = ({ customerId }) => {
                     <span className="text-slate-500 dark:text-slate-400">
                       {item.date ? new Date(item.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A'}
                     </span>
-                    <span>{getStatusBadge(item.status)}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {getStatusBadge(item.Status || item.status)}
+                      {getMarginApprovalBadge(item.marginApproval)}
+                    </span>
                   </div>
                 </div>
               );
@@ -591,7 +613,10 @@ const QuoteList = ({ customerId }) => {
 
                       {/* Status */}
                       <td className="py-4 px-5">
-                        {getStatusBadge(item.Status)}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getStatusBadge(item.Status || item.status)}
+                          {getMarginApprovalBadge(item.marginApproval)}
+                        </div>
                       </td>
 
                       {/* Actions */}

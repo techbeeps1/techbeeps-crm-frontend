@@ -707,6 +707,17 @@ const ValuationPage: React.FC = () => {
       notifyError(data.pricingJobError);
       return;
     }
+    if (Boolean(data?.offer?.manualOverride) && !String(data?.offer?.overrideReason || '').trim()) {
+      notifyError('Per-job manual override requires an explanation/reason.');
+      return;
+    }
+    const missingLineReasonIdx = (data?.offer?.items || []).findIndex(
+      (it: any) => Boolean(it?.manualOverride) && !String(it?.manualReason || '').trim()
+    );
+    if (missingLineReasonIdx !== -1) {
+      notifyError(`Line ${missingLineReasonIdx + 1}: Manual override requires an explanation/reason.`);
+      return;
+    }
 
     const filteredData = selectedRoom.map(({ _id, ...item }: any) => ({
       ...item,

@@ -124,14 +124,15 @@ const Offer = ({ data, notes, fetchInvoice }) => {
       notify('Quotation sent successfully');
     } catch (error) {
       console.error('Error sending quotation:', error);
-      notifyError(error.message || 'Failed to send quotation');
+      const serverErrMsg = error?.response?.data?.message || error?.message || 'Failed to send quotation';
+      notifyError(serverErrMsg);
       const errorActivity = {
         type: 'offer',
         title: `Error in Quotation sending to ${data?.customer?.email || 'client'}`,
         offer: Id,
         reference: 'admin',
         status: 'error',
-        description: error.message,
+        description: serverErrMsg,
       };
       handleActivity(errorActivity);
     } finally {
@@ -358,6 +359,10 @@ const Offer = ({ data, notes, fetchInvoice }) => {
 
         {/* Action Buttons Bar */}
         {(() => {
+          const marginApprovalBlocked = Boolean(
+            data?.marginApproval?.required &&
+              ['PENDING', 'REJECTED'].includes(data?.marginApproval?.status)
+          );
           const canCreateRevision = isUserAdmin && !data.isSuperseded;
           const canOnSiteAccept = isUserAdmin && data.Status !== 'Accepted';
           const canRejectQuote =
@@ -386,11 +391,35 @@ const Offer = ({ data, notes, fetchInvoice }) => {
 
               <button
                 type="button"
-                onClick={() => setOpenPopup(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                disabled={marginApprovalBlocked}
+                title={
+                  marginApprovalBlocked
+                    ? `Cannot send: Low margin (${data.marginApproval.achievedMarginPercent}% < ${data.marginApproval.thresholdPercent}%) is ${data.marginApproval.status}. Admin approval required above.`
+                    : 'Send Quotation'
+                }
+                onClick={() => {
+                  if (marginApprovalBlocked) {
+                    notifyError(
+                      `Cannot send quotation: margin (${data.marginApproval.achievedMarginPercent}%) is below threshold (${data.marginApproval.thresholdPercent}%) and requires Admin approval (${data.marginApproval.status}).`
+                    );
+                    return;
+                  }
+                  setOpenPopup(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs shadow-sm transition-all ${
+                  marginApprovalBlocked
+                    ? 'bg-amber-100 text-amber-800 border border-amber-300 cursor-not-allowed opacity-80'
+                    : 'bg-primary hover:bg-primary/90 text-white cursor-pointer'
+                }`}
               >
                 <SendIcon fontSize="small" />
-                <span>{data.Status === 'Sent' ? 'Resend Quotation' : 'Send Quotation'}</span>
+                <span>
+                  {marginApprovalBlocked
+                    ? 'Approval Required to Send'
+                    : data.Status === 'Sent'
+                    ? 'Resend Quotation'
+                    : 'Send Quotation'}
+                </span>
               </button>
 
               {isUserAdmin && !data.job && (

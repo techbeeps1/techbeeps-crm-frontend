@@ -74,7 +74,13 @@ const PricingSettingsPage: React.FC = () => {
   const [diffLoading, setDiffLoading] = useState<boolean>(false);
   const [diffResults, setDiffResults] = useState<Array<{ path: string; oldValue: any; newValue: any }> | null>(null);
   const [auditLog, setAuditLog] = useState<any[]>([]);
+  const [auditPage, setAuditPage] = useState<number>(1);
+  const [auditPageSize, setAuditPageSize] = useState<number>(10);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setAuditPage(1);
+  }, [selectedVersion, auditLog.length, auditPageSize]);
 
   const fetchInitial = async () => {
     setLoading(true);
@@ -676,52 +682,108 @@ const PricingSettingsPage: React.FC = () => {
       )}
 
       {/* C25: Version Audit Log (Who, When, Key, Old -> New) */}
-      <div className="mt-6 rounded-xl border border-stroke bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-base font-bold text-black dark:text-white">
-            Audit Log — Version v{selectedVersion} Change History
-          </h3>
-          <span className="text-xs text-gray-500">
-            {auditLog.length} recorded change(s)
-          </span>
-        </div>
-        {auditLog.length === 0 ? (
-          <p className="text-xs text-gray-500 py-2">
-            No setting changes recorded yet on v{selectedVersion}. Saving a change logs who changed what, when, old value, and new value.
-          </p>
-        ) : (
-          <div className="max-h-64 overflow-y-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b text-[11px] uppercase text-gray-500">
-                  <th className="py-2 pr-3">When</th>
-                  <th className="py-2 pr-3">Who</th>
-                  <th className="py-2 pr-3">Setting Key</th>
-                  <th className="py-2 pr-3">Old Value</th>
-                  <th className="py-2">New Value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {[...auditLog].reverse().map((entry: any, idx: number) => (
-                  <tr key={idx}>
-                    <td className="py-2 pr-3 whitespace-nowrap text-gray-600">
-                      {entry.changedAt ? new Date(entry.changedAt).toLocaleString() : '—'}
-                    </td>
-                    <td className="py-2 pr-3 font-medium text-gray-800 dark:text-gray-200">
-                      {entry.changedByName || 'Admin'}
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-indigo-700 dark:text-indigo-400">
-                      {entry.field}
-                    </td>
-                    <td className="py-2 pr-3 text-red-600">{JSON.stringify(entry.oldValue)}</td>
-                    <td className="py-2 font-semibold text-green-600">{JSON.stringify(entry.newValue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {(() => {
+        const reversedAuditLog = [...auditLog].reverse();
+        const totalAuditCount = reversedAuditLog.length;
+        const totalAuditPages = Math.max(1, Math.ceil(totalAuditCount / auditPageSize));
+        const safeAuditPage = Math.min(auditPage, totalAuditPages);
+        const auditStartIdx = (safeAuditPage - 1) * auditPageSize;
+        const paginatedAuditLog = reversedAuditLog.slice(auditStartIdx, auditStartIdx + auditPageSize);
+
+        return (
+          <div className="mt-6 rounded-xl border border-stroke bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-black dark:text-white">
+                Audit Log — Version v{selectedVersion} Change History
+              </h3>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-1.5 text-xs text-gray-500">
+                  <span>Rows:</span>
+                  <select
+                    aria-label="Audit log rows per page"
+                    value={auditPageSize}
+                    onChange={(e) => setAuditPageSize(Number(e.target.value))}
+                    className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-strokedark dark:bg-meta-4 dark:text-gray-200"
+                  >
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                </label>
+                <span className="text-xs text-gray-500">
+                  {totalAuditCount} recorded change(s)
+                </span>
+              </div>
+            </div>
+            {totalAuditCount === 0 ? (
+              <p className="text-xs text-gray-500 py-2">
+                No setting changes recorded yet on v{selectedVersion}. Saving a change logs who changed what, when, old value, and new value.
+              </p>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b text-[11px] uppercase text-gray-500">
+                        <th className="py-2 pr-3">When</th>
+                        <th className="py-2 pr-3">Who</th>
+                        <th className="py-2 pr-3">Setting Key</th>
+                        <th className="py-2 pr-3">Old Value</th>
+                        <th className="py-2">New Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {paginatedAuditLog.map((entry: any, idx: number) => (
+                        <tr key={auditStartIdx + idx}>
+                          <td className="py-2 pr-3 whitespace-nowrap text-gray-600 dark:text-gray-300">
+                            {entry.changedAt ? new Date(entry.changedAt).toLocaleString() : '—'}
+                          </td>
+                          <td className="py-2 pr-3 font-medium text-gray-800 dark:text-gray-200">
+                            {entry.changedByName || 'Admin'}
+                          </td>
+                          <td className="py-2 pr-3 font-mono text-indigo-700 dark:text-indigo-400">
+                            {entry.field}
+                          </td>
+                          <td className="py-2 pr-3 text-red-600">{JSON.stringify(entry.oldValue)}</td>
+                          <td className="py-2 font-semibold text-green-600">{JSON.stringify(entry.newValue)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {totalAuditCount > auditPageSize && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3 text-xs text-gray-600 dark:border-strokedark dark:text-gray-300">
+                    <span>
+                      Showing {auditStartIdx + 1}–{Math.min(auditStartIdx + auditPageSize, totalAuditCount)} of {totalAuditCount}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={safeAuditPage <= 1}
+                        onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                        className="rounded border border-gray-300 px-2.5 py-1 font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed dark:border-strokedark dark:hover:bg-meta-4 cursor-pointer"
+                      >
+                        Previous
+                      </button>
+                      <span className="font-medium">
+                        Page {safeAuditPage} of {totalAuditPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeAuditPage >= totalAuditPages}
+                        onClick={() => setAuditPage((p) => Math.min(totalAuditPages, p + 1))}
+                        className="rounded border border-gray-300 px-2.5 py-1 font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed dark:border-strokedark dark:hover:bg-meta-4 cursor-pointer"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Diff Viewer Modal */}
       {diffResults && (
