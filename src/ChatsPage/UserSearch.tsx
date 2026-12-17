@@ -6,7 +6,7 @@ import { PersonObject, Avatar } from "react-chat-engine-advanced";
 
 import axios from "axios";
 
-import { privateKey, projectId } from "../functions/constants";
+import { projectId } from "../functions/constants";
 import {apiPath} from '../../apiPath';
 
 interface CustomChatFormProps {
@@ -26,10 +26,8 @@ const UserSearch = (props: CustomChatFormProps) => {
   useEffect(() => {
     if (!didMountRef.current) {
       didMountRef.current = true;
-      const headers = { "Private-Key": privateKey };
       axios
-        // .get("https://api.chatengine.io/users/", { headers })
-        .get(`${apiPath}/chatUsers/`, { headers })
+        .get(`${apiPath}/chatUsers/`, { withCredentials: true })
         .then((r) => setUsers(r.data))
         .catch();
     }

@@ -76,6 +76,8 @@ const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
             setValue('purchasingDate', formatDateForInput(data?.purchasingDate));
             setValue('maintenance.nextInspection', formatDateForInput(data?.maintenance?.nextInspection));
             setValue('maintenance.maintenanceRequired', formatDateForInput(data?.maintenance?.maintenanceRequired));
+            const cardDigits = String(data?.fuelCard?.cardNumber || '').replace(/\D/g, '');
+            setValue('fuelCard.cardNumber', cardDigits ? cardDigits.slice(-4) : '');
         } else if (!data && open) {
             reset({});
             setActiveStep(0);
@@ -922,7 +924,7 @@ const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
 
                                         <div>
                                             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                                16-Digit Card Number
+                                                Card Last 4 Digits
                                             </label>
                                             <Controller
                                                 name="fuelCard.cardNumber"
@@ -930,20 +932,25 @@ const VehicleForm: React.FC<any> = ({ license, data, handler }) => {
                                                 defaultValue=""
                                                 rules={{
                                                     pattern: {
-                                                        value: /^[0-9]{16}$/,
-                                                        message: "Card Number must be 16 digits",
+                                                        value: /^[0-9]{4}$/,
+                                                        message: "Enter only the last 4 digits of the card",
                                                     },
                                                 }}
                                                 render={({ field }) => (
                                                     <input
                                                         {...field}
                                                         type="text"
-                                                        placeholder="1234567890123456"
-                                                        maxLength={16}
+                                                        inputMode="numeric"
+                                                        placeholder="1234"
+                                                        maxLength={4}
+                                                        onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
                                                         className="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                                     />
                                                 )}
                                             />
+                                            <p className="text-[11px] text-slate-500 mt-1">
+                                                Only the last 4 digits are stored (masked as **** **** **** XXXX). No full card number, PIN, or CVC is stored.
+                                            </p>
                                             {(errors?.fuelCard as any)?.cardNumber && (
                                                 <p className="text-rose-500 text-xs mt-1 font-medium">{String((errors?.fuelCard as any)?.cardNumber?.message)}</p>
                                             )}

@@ -18,7 +18,7 @@ import { nowTimeStamp } from "../functions/dates";
 import { getOtherUser } from "../functions/getOtherUser";
 import { useIsMobile } from "../functions/isMobile";
 
-import { privateKey, projectId } from "../functions/constants";
+import { projectId } from "../functions/constants";
 import { useState } from "react";
 import {apiPath} from '../../apiPath';
 
@@ -71,11 +71,8 @@ const ChatHeader = (props: CustomChatHeaderProps) => {
     if (!props.chat) return;
     setDeleteLoading(true);
 
-    const headers = { "Private-Key": privateKey };
     axios
-      .delete(`https://api.chatengine.io/chats/${props.chat.id}/`, {
-        headers,
-      })
+      .delete(`${apiPath}/chats/${props.chat.id}/`, { withCredentials: true })
       .then(() => setDeleteLoading(false))
       .catch(() => setDeleteLoading(false));
   };
