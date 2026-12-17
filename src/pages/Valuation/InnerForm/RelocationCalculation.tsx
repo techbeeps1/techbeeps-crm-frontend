@@ -498,6 +498,13 @@ const RelocationCalculation: React.FC<any> = ({
                       type="number"
                       min={0}
                       placeholder="Hours"
+                      onInput={(e) => {
+                        const val = Number(e.currentTarget.value);
+                        if (Number.isFinite(val) && val > 0) {
+                          setValue('relocation.routeStatus', 'MANUAL_OVERRIDE', { shouldDirty: true });
+                          setValue('relocation.routeSource', 'MANUAL', { shouldDirty: true });
+                        }
+                      }}
                       className="w-full rounded-[5px] border border-slate-300 bg-slate-50 px-4 py-3 outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
                     />
                   )}
@@ -566,6 +573,15 @@ const RelocationCalculation: React.FC<any> = ({
                             /\.+$/,
                             '',
                           );
+                        }
+
+                        const distNum = Number(e.currentTarget.value);
+                        if (Number.isFinite(distNum) && distNum > 0) {
+                          setValue('relocation.routeStatus', 'MANUAL_OVERRIDE', { shouldDirty: true });
+                          setValue('relocation.routeSource', 'MANUAL', { shouldDirty: true });
+                        } else if (routeSource === 'MANUAL') {
+                          setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                          setValue('relocation.routeSource', '', { shouldDirty: true });
                         }
 
                         field.onChange(e);

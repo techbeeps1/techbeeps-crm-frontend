@@ -323,6 +323,13 @@ const ValuationPage: React.FC = () => {
       const vol = Number(relocation.totalVolume) || 0;
       const hours = Number(relocation.travelTime) || 0;
       const dist = Number(relocation.distance) || 0;
+      const routeStatus = String(relocation.routeStatus || '');
+
+      // UM3-024 / A3.3: Block proceeding with zero travel distance when routing failed
+      if (routeStatus === 'ROUTE_ERROR' && dist <= 0) {
+        notifyError('Route distance could not be calculated. Please retry "Calculate Distance & Time" or enter distance manually before proceeding.');
+        return;
+      }
 
       const cubicRate = relocation.pricePerMeterCubic;
       const hourlyRate = relocation.pricePerHour;

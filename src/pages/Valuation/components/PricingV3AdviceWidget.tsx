@@ -29,13 +29,15 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
     return Number.isFinite(n) && n >= 0 ? n : 0;
   };
 
-  const formVolume = Number(watch('relocation.totalVolume') || watch('totalVolume') || watch('volume') || volumeM3 || 12);
+  const rawVol = watch('relocation.totalVolume') ?? watch('totalVolume') ?? watch('volume') ?? volumeM3;
+  const formVolume = Number(rawVol) || 0;
   const formCrew = Number(watch('relocation.numberOfMovers') || watch('crew') || watch('movers') || 2);
   const formTruck = String(watch('truck') || 'bak');
   const formTrucksCount = Number(watch('trucksCount') || 1);
   const rawRelocHours = Number(watch('relocation.travelTime') || 0);
-  const formRouteMin = Number(rawRelocHours > 0 ? Math.round(rawRelocHours * 60) : (watch('travelTime') || routeMinutes || 45));
-  const formRouteKm = Number(watch('relocation.distance') || watch('distance') || routeKm || 30);
+  const formRouteMin = Number(rawRelocHours > 0 ? Math.round(rawRelocHours * 60) : (watch('travelTime') || routeMinutes || 0));
+  const formRouteKm = Number(watch('relocation.distance') || watch('distance') || routeKm || 0);
+  const routeStatus = String(watch('relocation.routeStatus') || '');
   const routeIncludesDetour = Boolean(watch('relocation.routeIncludesDetour'));
   const directDistKm = Number(watch('relocation.directDistanceKm') || 0);
   const directDurMin = Number(watch('relocation.directDurationMinutes') || 0);
@@ -113,7 +115,24 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
 
     debounceTimer.current = setTimeout(async () => {
-      if (formVolume <= 0 || formCrew < 1) return;
+      if (routeStatus === 'ROUTE_ERROR' && formRouteKm <= 0) {
+        const routeErrMsg = 'Route calculation failed. Please retry "Calculate Distance & Time" or enter distance manually to compute Engine v3 pricing.';
+        setCalcData(null);
+        setAdviceData(null);
+        onEngineV3Calculated?.(null);
+        setErrorMsg(routeErrMsg);
+        setValue('pricingJobError', routeErrMsg, { shouldDirty: false });
+        setLoading(false);
+        return;
+      }
+      if (formVolume <= 0 || formCrew < 1) {
+        setCalcData(null);
+        setAdviceData(null);
+        onEngineV3Calculated?.(null);
+        setErrorMsg(formVolume <= 0 ? 'Volume must be greater than 0 m³ to calculate Engine v3 estimate.' : 'Crew must be at least 1.');
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setErrorMsg('');
 
@@ -178,6 +197,9 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
         }
       } catch (err: any) {
         const msg = err?.response?.data?.message || 'Unable to compute Engine v3 preview';
+        setCalcData(null);
+        setAdviceData(null);
+        onEngineV3Calculated?.(null);
         setErrorMsg(msg);
         if (err?.response?.status === 400) {
           setValue('pricingJobError', msg, { shouldDirty: false });
@@ -191,7 +213,7 @@ const PricingV3AdviceWidget: React.FC<PricingV3AdviceWidgetProps> = ({
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
   }, [
-    formVolume, formCrew, formTruck, formTrucksCount, baseRouteMin, baseRouteKm, formProfile,
+    formVolume, formCrew, formTruck, formTrucksCount, baseRouteMin, baseRouteKm, routeStatus, formRouteKm, formProfile,
     loadFloor, loadLift, loadLoop, loadParkeer, loadSmal,
     unloadFloor, unloadLift, unloadLoop, unloadParkeer, unloadSmal,
     packBoxes, unpackBoxes, liftEnabled, liftHours, insuredVal, certEnabled, timingType, isRush, landVan, landNaar,

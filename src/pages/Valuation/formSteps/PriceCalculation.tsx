@@ -367,6 +367,17 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         const currentReqId = ++routeRequestId.current;
         setIsCalculatingDistance(true);
         setRouteError(null);
+        const markRouteErrorState = (msg: string) => {
+            setRouteError(msg);
+            if (addressKey !== savedRouteKey) {
+                setValue('relocation.distance', '0', { shouldDirty: true });
+                setValue('relocation.travelTime', '0', { shouldDirty: true });
+                setValue('relocation.routeAddressKey', '', { shouldDirty: true });
+            }
+            setValue('relocation.routeSource', '', { shouldDirty: true });
+            setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+        };
+
         try {
             const startCoords = await geocodeAddress(load);
             const endCoords = await geocodeAddress(unload);
@@ -377,9 +388,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
             }
 
             if (!startCoords || !endCoords) {
-                setRouteError('Unable to resolve coordinates for the load or unload address. Please verify the addresses or enter distance manually.');
-                setValue('relocation.routeSource', '', { shouldDirty: true });
-                setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                markRouteErrorState('Unable to resolve coordinates for the load or unload address. Please verify the addresses or enter distance manually.');
                 return;
             }
 
@@ -390,8 +399,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
                 if (st && (st.city || st.postcode || st.street)) {
                     const wpCoords = await geocodeAddress(st);
                     if (!wpCoords) {
-                        setRouteError(`Unable to resolve coordinates for Extra Stop #${i + 1}.`);
-                        setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                        markRouteErrorState(`Unable to resolve coordinates for Extra Stop #${i + 1}.`);
                         return;
                     }
                     waypoints.push(wpCoords);
@@ -429,9 +437,7 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         } catch (error: any) {
             console.error('Error calculating distance and time:', error);
             if (currentReqId === routeRequestId.current) {
-                setRouteError(error?.message || 'Route calculation failed. Please check routing service availability.');
-                setValue('relocation.routeSource', '', { shouldDirty: true });
-                setValue('relocation.routeStatus', 'ROUTE_ERROR', { shouldDirty: true });
+                markRouteErrorState(error?.message || 'Route calculation failed. Please check routing service availability.');
             }
         } finally {
             if (currentReqId === routeRequestId.current) {
@@ -524,9 +530,9 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         }
         const totalBoxes = boxesCount(rooms);
 
-        // Productivity rates (boxes/hr). Fallback to standard 10 boxes/hr if missing or 0.
-        const packingBoxesPerHour = Math.max(1, Number(settings?.standardPrice?.packingBoxPerHour) || 10);
-        const unpackingBoxesPerHour = Math.max(1, Number(settings?.standardPrice?.unPackagingBoxPerHour) || 10);
+        // Productivity rates (boxes/hr) read from activeSettings/settings.
+        const packingBoxesPerHour = Math.max(1, Number(activeSettings?.standardPrice?.packingBoxPerHour ?? settings?.standardPrice?.packingBoxPerHour) || 10);
+        const unpackingBoxesPerHour = Math.max(1, Number(activeSettings?.standardPrice?.unPackagingBoxPerHour ?? settings?.standardPrice?.unPackagingBoxPerHour) || 10);
 
         // Packing calculations
         if (isPackingSelected) {
@@ -576,8 +582,8 @@ const PriceCalculation: React.FC<any> = ({ rooms, selectedServices, data, packag
         const totalAssembleCount = totalAssembledItemsCount(rooms, 'assembledItems');
         const totalDismantleCount = totalAssembledItemsCount(rooms, 'dismantledItems');
 
-        const assembleMinutesPerItem = Number(settings?.standardPrice?.assemblingTimePerfurniture) || 15;
-        const dismantleMinutesPerItem = Number(settings?.standardPrice?.disassemblingTimePerfurniture) || 15;
+        const assembleMinutesPerItem = Number(activeSettings?.standardPrice?.assemblingTimePerfurniture ?? settings?.standardPrice?.assemblingTimePerfurniture) || 15;
+        const dismantleMinutesPerItem = Number(activeSettings?.standardPrice?.disassemblingTimePerfurniture ?? settings?.standardPrice?.disassemblingTimePerfurniture) || 15;
 
         const assembleHours = (totalAssembleCount * assembleMinutesPerItem) / 60;
         const dismantleHours = (totalDismantleCount * dismantleMinutesPerItem) / 60;
@@ -1015,12 +1021,14 @@ useEffect(() => {
                 onEngineV3Calculated={(calcData) => {
                     if (calcData && typeof calcData.fixed_price_shown === 'number') {
                         setEngineV3Price(calcData.fixed_price_shown);
+                    } else {
+                        setEngineV3Price(null);
                     }
                 }}
             />
-            {(routeError || missingRates.length > 0) && (
+            {((routeError && watch('relocation.routeStatus') !== 'MANUAL_OVERRIDE') || missingRates.length > 0) && (
                 <div className="mb-3 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-                    {routeError && (
+                    {routeError && watch('relocation.routeStatus') !== 'MANUAL_OVERRIDE' && (
                         <p className="font-medium">Routing Error: {routeError}</p>
                     )}
                     {missingRates.length > 0 && (

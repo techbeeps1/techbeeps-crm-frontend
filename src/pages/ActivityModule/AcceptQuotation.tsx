@@ -585,34 +585,43 @@ const AcceptOffer: React.FC = () => {
 
     const defaultCompany = {
         companyName: 'Universal Movers B.V.',
-        companyAddress: 'Starterspand, H.J.E. Wenckebachweg 53-M',
-        companyState: 'Amsterdam',
-        companyPostalCode: '1096 AK',
+        companyAddress: '',
+        companyState: '',
+        companyPostalCode: '',
         companyCountry: 'Netherlands',
-        companyEmail: 'info@universalmovers.nl',
-        companyPhone: '+31 20 123 4567',
-        phone: '+31 20 123 4567',
-        telephone: '+31 20 123 4567',
-        companyWebsite: 'https://universal-movers-front.vercel.app',
-        companyRegNumber: '81234567',
-        companyVatNumber: 'NL861234567B01',
-        bankName: 'ABN AMRO Bank N.V.',
-        iban: 'NL91 ABNA 0417 1643 00',
-        bic: 'ABNANL2A',
+        companyEmail: '',
+        companyPhone: '',
+        phone: '',
+        telephone: '',
+        companyWebsite: '',
+        companyRegNumber: '',
+        companyVatNumber: '',
+        kvkNumber: '',
+        btwNumber: '',
+        bankName: '',
+        iban: '',
+        bic: '',
     };
 
-    const effectiveCompany = (companyDetail && companyDetail.companyName && !companyDetail.msg && !companyDetail.error)
+    const apiCompany = (data?.companyDetails && typeof data.companyDetails === 'object') ? data.companyDetails : {};
+    const fetchedCompany = (companyDetail && companyDetail.companyName && !companyDetail.msg && !companyDetail.error) ? companyDetail : {};
+    const mergedCompanySource = { ...apiCompany, ...fetchedCompany };
+    const effectiveCompany = Object.keys(mergedCompanySource).length > 0
         ? {
             ...defaultCompany,
-            ...companyDetail,
-            bankName: companyDetail.bankName || defaultCompany.bankName,
-            iban: companyDetail.iban || defaultCompany.iban,
-            bic: companyDetail.bic || defaultCompany.bic,
-            companyPhone: companyDetail.companyPhone || companyDetail.phone || defaultCompany.companyPhone,
-            phone: companyDetail.companyPhone || companyDetail.phone || defaultCompany.companyPhone,
-            telephone: companyDetail.companyPhone || companyDetail.phone || defaultCompany.companyPhone,
-            companyEmail: companyDetail.companyEmail || companyDetail.email || defaultCompany.companyEmail,
-            companyWebsite: companyDetail.companyWebsite || companyDetail.website || defaultCompany.companyWebsite,
+            ...mergedCompanySource,
+            bankName: mergedCompanySource.bankName || apiCompany.bankName || '',
+            iban: mergedCompanySource.iban || apiCompany.iban || '',
+            bic: mergedCompanySource.bic || apiCompany.bic || '',
+            kvkNumber: mergedCompanySource.kvkNumber || mergedCompanySource.companyRegNumber || apiCompany.kvkNumber || apiCompany.companyRegNumber || '',
+            companyRegNumber: mergedCompanySource.companyRegNumber || mergedCompanySource.kvkNumber || apiCompany.companyRegNumber || apiCompany.kvkNumber || '',
+            btwNumber: mergedCompanySource.btwNumber || mergedCompanySource.companyVatNumber || mergedCompanySource.companyTaxNumber || apiCompany.btwNumber || apiCompany.companyVatNumber || '',
+            companyVatNumber: mergedCompanySource.companyVatNumber || mergedCompanySource.btwNumber || mergedCompanySource.companyTaxNumber || apiCompany.companyVatNumber || apiCompany.btwNumber || '',
+            companyPhone: mergedCompanySource.companyPhone || mergedCompanySource.phone || apiCompany.companyPhone || '',
+            phone: mergedCompanySource.companyPhone || mergedCompanySource.phone || apiCompany.companyPhone || '',
+            telephone: mergedCompanySource.companyPhone || mergedCompanySource.phone || apiCompany.companyPhone || '',
+            companyEmail: mergedCompanySource.companyEmail || mergedCompanySource.email || apiCompany.companyEmail || '',
+            companyWebsite: mergedCompanySource.companyWebsite || mergedCompanySource.website || apiCompany.companyWebsite || '',
         }
         : defaultCompany;
 
@@ -743,11 +752,21 @@ const AcceptOffer: React.FC = () => {
                                 </p>
                             </div>
                             <div className="pt-4 border-t border-slate-100 dark:border-strokedark text-xs text-slate-400">
-                                Need assistance? Please reach out to <span className="font-semibold text-slate-600 dark:text-slate-300">{effectiveCompany.companyName}</span> at{' '}
-                                <a href={`mailto:${effectiveCompany.companyEmail}`} className="text-primary hover:underline font-semibold">
-                                    {effectiveCompany.companyEmail}
-                                </a>{' '}
-                                or call <span className="font-semibold text-slate-600 dark:text-slate-300">{effectiveCompany.companyPhone}</span>.
+                                Need assistance? Please reach out to <span className="font-semibold text-slate-600 dark:text-slate-300">{effectiveCompany.companyName}</span>
+                                {effectiveCompany.companyEmail && (
+                                    <>
+                                        {' '}at{' '}
+                                        <a href={`mailto:${effectiveCompany.companyEmail}`} className="text-primary hover:underline font-semibold">
+                                            {effectiveCompany.companyEmail}
+                                        </a>
+                                    </>
+                                )}
+                                {effectiveCompany.companyPhone && (
+                                    <>
+                                        {' '}or call <span className="font-semibold text-slate-600 dark:text-slate-300">{effectiveCompany.companyPhone}</span>
+                                    </>
+                                )}
+                                .
                             </div>
                         </div>
                     </main>
@@ -824,12 +843,24 @@ const AcceptOffer: React.FC = () => {
                                                 </div>
                                             )}
                                             <h2 className="text-lg font-black text-slate-900 dark:text-white">{effectiveCompany.companyName}</h2>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                {effectiveCompany.companyAddress}, {effectiveCompany.companyState}, {effectiveCompany.companyCountry}
-                                            </p>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                KVK: {effectiveCompany.companyRegNumber || '81234567'} | BTW: {effectiveCompany.companyVatNumber || 'NL861234567B01'}
-                                            </p>
+                                            {[effectiveCompany.companyAddress, effectiveCompany.companyPostalCode, effectiveCompany.companyState, effectiveCompany.companyCountry].filter(Boolean).length > 0 && (
+                                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                    {[effectiveCompany.companyAddress, effectiveCompany.companyPostalCode, effectiveCompany.companyState, effectiveCompany.companyCountry].filter(Boolean).join(', ')}
+                                                </p>
+                                            )}
+                                            {(() => {
+                                                const kvkVal = effectiveCompany.kvkNumber || effectiveCompany.companyRegNumber;
+                                                const btwVal = effectiveCompany.btwNumber || effectiveCompany.companyVatNumber;
+                                                const legalParts = [
+                                                    kvkVal ? `KVK: ${kvkVal}` : '',
+                                                    btwVal ? `BTW: ${btwVal}` : '',
+                                                ].filter(Boolean);
+                                                return legalParts.length > 0 ? (
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                        {legalParts.join(' | ')}
+                                                    </p>
+                                                ) : null;
+                                            })()}
                                         </div>
 
                                         <div className="text-right sm:self-auto self-start bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 text-xs space-y-1 min-w-[200px]">
@@ -1073,38 +1104,73 @@ const AcceptOffer: React.FC = () => {
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
-                                        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                                            <ReceiptLongOutlinedIcon fontSize="small" className="text-primary" />
-                                            <span>Deposit & Payment Schedule</span>
-                                        </div>
-                                        <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
-                                            A 25% booking confirmation deposit is required to secure your moving schedule. The remaining 75% balance is payable prior to or upon completion.
-                                        </p>
-                                    </div>
+                                    {(() => {
+                                        const hasConfiguredDeposit = Boolean(
+                                            Number(data?.depositRequired || 0) > 0 ||
+                                            data?.commercialTerms?.hasConfiguredDeposit
+                                        );
+                                        const depositPct = Number(data?.commercialTerms?.depositPercentage || 0);
+                                        const balancePct = Number(data?.commercialTerms?.balancePercentage || (depositPct > 0 ? Math.max(0, 100 - depositPct) : 0));
+                                        const paymentOptLabel = data?.paymentOptionLabelEn || data?.paymentOptionLabel || data?.paymentOption || '';
+                                        if (!hasConfiguredDeposit && !paymentOptLabel) return null;
+                                        return (
+                                            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
+                                                <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                                                    <ReceiptLongOutlinedIcon fontSize="small" className="text-primary" />
+                                                    <span>Deposit &amp; Payment Schedule</span>
+                                                </div>
+                                                <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
+                                                    {Number(data?.depositRequired || 0) > 0
+                                                        ? `A booking deposit of ${formatCurrency(Number(data.depositRequired))} is required to secure your moving schedule.`
+                                                        : hasConfiguredDeposit && depositPct > 0
+                                                            ? `A ${depositPct}% booking confirmation deposit is required to secure your moving schedule. The remaining ${balancePct}% balance is payable prior to or upon completion.`
+                                                            : `Payment terms: ${paymentOptLabel}.`}
+                                                </p>
+                                            </div>
+                                        );
+                                    })()}
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
-                                        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                                            <ShieldOutlinedIcon fontSize="small" className="text-emerald-600" />
-                                            <span>Relocation Transit Insurance</span>
-                                        </div>
-                                        <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
-                                            Executed under the <em>Algemene Voorwaarden voor Verhuizingen (AVV)</em>. Transit cargo is insured up to €100,000 statutory valuation with standard deductible.
-                                        </p>
-                                    </div>
+                                    {(() => {
+                                        const configuredInsurance = (data?.commercialTerms?.insuranceCoverage || '').trim();
+                                        if (!configuredInsurance) return null;
+                                        return (
+                                            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
+                                                <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                                                    <ShieldOutlinedIcon fontSize="small" className="text-emerald-600" />
+                                                    <span>Relocation Transit Insurance</span>
+                                                </div>
+                                                <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
+                                                    {configuredInsurance}
+                                                </p>
+                                            </div>
+                                        );
+                                    })()}
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
-                                        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                                            <AccountBalanceOutlinedIcon fontSize="small" className="text-primary" />
-                                            <span>Official Banking Details</span>
-                                        </div>
-                                        <p className="text-slate-600 dark:text-slate-300 font-mono text-[11px] leading-relaxed">
-                                            Bank: {data?.commercialTerms?.bankDetails?.bankName || data?.companyDetails?.bankName || effectiveCompany?.bankName || 'ABN AMRO Bank N.V.'}<br />
-                                            IBAN: {data?.commercialTerms?.bankDetails?.iban || data?.companyDetails?.iban || effectiveCompany?.iban || 'NL91 ABNA 0417 1643 00'}<br />
-                                            BIC: {data?.commercialTerms?.bankDetails?.bic || data?.companyDetails?.bic || effectiveCompany?.bic || 'ABNANL2A'}<br />
-                                            Reference: Quote #{data?.index || invoiceId}
-                                        </p>
-                                    </div>
+                                    {(() => {
+                                        const resolvedBank = data?.commercialTerms?.bankDetails?.bankName || data?.companyDetails?.bankName || effectiveCompany?.bankName || '';
+                                        const resolvedIban = data?.commercialTerms?.bankDetails?.iban || data?.companyDetails?.iban || effectiveCompany?.iban || '';
+                                        const resolvedBic = data?.commercialTerms?.bankDetails?.bic || data?.companyDetails?.bic || effectiveCompany?.bic || '';
+                                        return (
+                                            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-1.5">
+                                                <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                                                    <AccountBalanceOutlinedIcon fontSize="small" className="text-primary" />
+                                                    <span>Official Banking Details</span>
+                                                </div>
+                                                {resolvedIban ? (
+                                                    <p className="text-slate-600 dark:text-slate-300 font-mono text-[11px] leading-relaxed">
+                                                        {resolvedBank && (<>Bank: {resolvedBank}<br /></>)}
+                                                        IBAN: {resolvedIban}<br />
+                                                        {resolvedBic && (<>BIC: {resolvedBic}<br /></>)}
+                                                        Reference: Quote #{data?.index || invoiceId}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                                                        Banking details are not configured yet; please contact us for payment instructions. (Ref: Quote #{data?.index || invoiceId})
+                                                    </p>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>

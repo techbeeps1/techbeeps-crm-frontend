@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useContext } from 'react';
 import axios from 'axios';
+import { UserContext } from '../../UserContext';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -26,6 +27,16 @@ import Loader from '../../common/Loader';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
 
 const RecordPayment = ({ invoiceData, fetchInvoice }) => {
+  const { isAdmin, hasAccess, role } = useContext(UserContext) || {};
+  const canManageFinance = Boolean(
+    isAdmin ||
+    String(role || '').toLowerCase() === 'finance' ||
+    (typeof hasAccess === 'function' && hasAccess('Finance'))
+  );
+  const canManageCreditOrReversal = Boolean(
+    isAdmin ||
+    ['admin', 'superadmin', 'finance', 'manager'].includes(String(role || '').toLowerCase())
+  );
   const { Id } = useParams();
   const { symbol: currencySymbol } = useCurrency();
   const [paymentsList, setPaymentsList] = useState([]);
@@ -550,24 +561,28 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
             </div>
 
             {/* Issue Credit Note Button */}
-            <button
-              type="button"
-              onClick={openCreditModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50 border border-purple-200 dark:border-purple-800 font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
-            >
-              <NoteAddIcon fontSize="small" />
-              <span>Issue Credit Note</span>
-            </button>
+            {canManageCreditOrReversal && (
+              <button
+                type="button"
+                onClick={openCreditModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50 border border-purple-200 dark:border-purple-800 font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
+              >
+                <NoteAddIcon fontSize="small" />
+                <span>Issue Credit Note</span>
+              </button>
+            )}
 
             {/* Process Payment Button */}
-            <button
-              type="button"
-              onClick={openPayModal}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
-            >
-              <AddCircleOutlineIcon fontSize="small" />
-              <span>Process Payment</span>
-            </button>
+            {canManageFinance && (
+              <button
+                type="button"
+                onClick={openPayModal}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+              >
+                <AddCircleOutlineIcon fontSize="small" />
+                <span>Process Payment</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -648,7 +663,7 @@ const RecordPayment = ({ invoiceData, fetchInvoice }) => {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        {isReversible ? (
+                        {isReversible && canManageCreditOrReversal ? (
                           <Tooltip title="Reverse this payment transaction" arrow>
                             <button
                               type="button"
