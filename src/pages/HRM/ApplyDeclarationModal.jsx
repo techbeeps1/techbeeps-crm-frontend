@@ -451,7 +451,11 @@ const ApplyDeclarationModal = ({
 
       const res = await axios.post(`${apiPath}/api/uploadDocument`, formData, { headers });
 
-      if (res.data?.path || res.data?.data?.path) {
+      if (res.data?.data?._id) {
+        setReceiptUrl(`/api/document/stream/${res.data.data._id}`);
+        setReceiptName(file.name);
+        toast.success('Receipt attached successfully');
+      } else if (res.data?.path || res.data?.data?.path) {
         const fileUrl = res.data.path || res.data.data.path;
         setReceiptUrl(fileUrl);
         setReceiptName(file.name);
@@ -480,8 +484,18 @@ const ApplyDeclarationModal = ({
     }
   };
 
-  const handleOpenReceiptInNewTab = (url) => {
+  const handleOpenReceiptInNewTab = async (url) => {
     if (!url) return;
+    if (url.startsWith('/api/document/')) {
+      try {
+        const res = await axios.get(`${apiPath}${url}`, { responseType: 'blob' });
+        const blobUrl = URL.createObjectURL(res.data);
+        window.open(blobUrl, '_blank');
+      } catch (e) {
+        toast.error('Failed to open receipt');
+      }
+      return;
+    }
     if (url.startsWith('data:')) {
       try {
         const arr = url.split(',');

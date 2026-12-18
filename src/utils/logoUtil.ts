@@ -1,12 +1,17 @@
 import { apiPath } from '../../apiPath';
 
-export const R2_LOGO_URL = 'https://pub-5a1825f2dbec4d2eb0b6c533f4b0fa5f.r2.dev/logos/universal_movers_logo.png';
+export const R2_LOGO_URL = '/universal_movers_logo.png';
+
+const LEGACY_R2_LOGO_URL = 'https://pub-5a1825f2dbec4d2eb0b6c533f4b0fa5f.r2.dev/logos/universal_movers_logo.png';
 
 export const resolveLogoUrl = (url?: string | null): string => {
   if (!url || typeof url !== 'string' || url.trim() === '') {
     return R2_LOGO_URL;
   }
   const cleanUrl = url.trim();
+  if (cleanUrl === LEGACY_R2_LOGO_URL) {
+    return R2_LOGO_URL;
+  }
   if (
     cleanUrl.startsWith('http://') ||
     cleanUrl.startsWith('https://') ||

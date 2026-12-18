@@ -57,16 +57,30 @@ const DocumentSelected = ({ id, isEmployee = '', email = '' }) => {
 
   const handleDownload = async (doc) => {
     try {
-      let downloadUrl = doc?.presignedUrl;
-      if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
-        const presignRes = await axios.get(`${apiPath}/api/document/presigned/${doc?._id}`);
-        downloadUrl = presignRes?.data?.presignedUrl;
+      let blob = null;
+      if (doc?._id) {
+        try {
+          const streamRes = await axios.get(`${apiPath}/api/document/stream/${doc._id}`, {
+            responseType: 'blob',
+          });
+          blob = streamRes?.data || null;
+        } catch (streamErr) {
+          // Fallback to presigned URL if stream fails
+        }
       }
-      if (!downloadUrl) throw new Error('Presigned download URL unavailable');
 
-      const response = await fetch(downloadUrl);
-      if (!response.ok) throw new Error('Failed to fetch file');
-      const blob = await response.blob();
+      if (!blob) {
+        let downloadUrl = doc?.presignedUrl;
+        if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+          const presignRes = await axios.get(`${apiPath}/api/document/presigned/${doc?._id}`);
+          downloadUrl = presignRes?.data?.presignedUrl;
+        }
+        if (!downloadUrl) throw new Error('Download URL unavailable');
+        const response = await fetch(downloadUrl);
+        if (!response.ok) throw new Error('Failed to fetch file');
+        blob = await response.blob();
+      }
+
       const url = window.URL.createObjectURL(blob);
       const fileName = doc?.fileName || doc?.path?.split('/').pop() || 'document';
       const link = document.createElement('a');
