@@ -196,7 +196,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
     {
       label: 'Valuation',
       path: '/intake',
-      access: 'Jobs',
+      access: 'Leads',
       icon: <HiOutlineDocumentAdd />,
     },
     {
@@ -282,7 +282,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
     {
       label: 'Reports',
       path: '/reports',
-      access: 'Dashboard',
+      access: 'Finance',
       icon: <Assessment />,
     },
     {

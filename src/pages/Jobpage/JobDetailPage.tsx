@@ -438,9 +438,11 @@ const JobDetailPage: React.FC<any> = ({ customerId, offer, invoice }) => {
 
           {/* Main Table Card Container */}
           <div className="bg-white dark:bg-boxdark rounded-2xl border border-slate-200/80 dark:border-strokedark shadow-sm overflow-hidden">
-            <div className="px-4 pt-3 flex justify-end">
-              <CsvImportExportBar entity="jobs" label="Open Jobs" onImported={() => window.location.reload()} />
-            </div>
+            {(isUserAdmin || role === 'Manager' || userData?.role === 'Manager') && (
+              <div className="px-4 pt-3 flex justify-end">
+                <CsvImportExportBar entity="jobs" label="Open Jobs" onImported={() => window.location.reload()} />
+              </div>
+            )}
             {/* Control Bar: Search & Status Filters */}
             <div className="p-4 md:p-5 border-b border-slate-200 dark:border-strokedark flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between bg-slate-50/50 dark:bg-meta-4/30">
               {/* Search input */}

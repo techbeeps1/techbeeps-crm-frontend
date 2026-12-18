@@ -37,7 +37,7 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
       selectedLicenses: [],
       skills: [],
       role: 'Staff',
-      access: ['Dashboard'],
+      access: ['Dashboard', 'Work', 'Jobs', 'Planning', 'Tasks'],
       country: 'Netherlands',
     },
   });

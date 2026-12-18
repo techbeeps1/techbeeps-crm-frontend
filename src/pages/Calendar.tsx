@@ -483,23 +483,25 @@ export function TaskPlanningCalendar({
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-boxdark-2 text-slate-800 dark:text-slate-100 p-4 md:p-6 font-sans flex flex-col">
-      {/* Publish Whole Day Bar */}
-      <div className="flex items-center justify-end gap-2 pb-3 mb-1">
-        <input
-          type="date"
-          value={boardDate}
-          onChange={(e) => setBoardDate(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-strokedark bg-white dark:bg-boxdark text-xs font-semibold"
-        />
-        <button
-          type="button"
-          onClick={handlePublishWholeDay}
-          disabled={publishingDay}
-          className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-all"
-        >
-          {publishingDay ? 'Publishing...' : 'Publish Whole Day'}
-        </button>
-      </div>
+      {/* Publish Whole Day Bar (Privileged planners/admins only) */}
+      {(isUserAdmin || ['Manager', 'Planner'].includes(String(role || userData?.role || ''))) && (
+        <div className="flex items-center justify-end gap-2 pb-3 mb-1">
+          <input
+            type="date"
+            value={boardDate}
+            onChange={(e) => setBoardDate(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-strokedark bg-white dark:bg-boxdark text-xs font-semibold"
+          />
+          <button
+            type="button"
+            onClick={handlePublishWholeDay}
+            disabled={publishingDay}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-all"
+          >
+            {publishingDay ? 'Publishing...' : 'Publish Whole Day'}
+          </button>
+        </div>
+      )}
       {/* Category Pills Bar */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-1">
         <button

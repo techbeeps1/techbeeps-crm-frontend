@@ -129,7 +129,7 @@ function App() {
                   <Route
                     path="/reports"
                     element={
-                      <ProtectedRoute access="Dashboard">
+                      <ProtectedRoute access="Finance">
                         <ReportsPage />
                       </ProtectedRoute>
                     }
