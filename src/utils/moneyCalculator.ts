@@ -3,7 +3,7 @@
  * Standardized arithmetic engine conforming strictly to Dutch statutory commercial invoicing & VAT rules.
  * 
  * Rules:
- * 1. Decimal-safe cents rounding at approved boundaries (Math.round(x * 100) / 100).
+ * 1. Decimal half-up (half away from zero) cents rounding at approved boundaries (1.005 -> 1.01, -1.005 -> -1.01).
  * 2. Strict zero preservation: 0 is a valid quantity or price; never fall back to 1.
  * 3. Supports both 'exclusive' (Net base) and 'inclusive' (Gross base) VAT treatments.
  * 4. Multi-tier VAT support (21% standard, 9% reduced, 0% reverse/exempt).
@@ -43,9 +43,34 @@ export interface CommercialTotals {
   totalVat: number;
 }
 
-export function roundToCents(amount: number): number {
-  if (typeof amount !== 'number' || isNaN(amount)) return 0;
-  return Number((Math.round(amount * 100) / 100).toFixed(2));
+/**
+ * Authoritative Netherlands / EU commercial rounding: Decimal Half-Up (half away from zero).
+ * Eliminates IEEE-754 binary float drift (e.g. 1.005 -> 1.01, 100.005 -> 100.01, -1.005 -> -1.01).
+ */
+export function roundToCents(amount: number | string, decimals = 2): number {
+  if (typeof amount === 'boolean') return 0;
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 6 ? decimals : 2;
+  const sign = num < 0 ? -1 : 1;
+  const clean = Number(Math.abs(num).toPrecision(14));
+  if (!Number.isFinite(clean) || clean === 0) return 0;
+  const str = clean.toString();
+  let shifted: number;
+  if (str.includes('e') || str.includes('E')) {
+    const [mantissa, exp] = str.toLowerCase().split('e');
+    shifted = Number(`${mantissa}e${Number(exp) + d}`);
+  } else {
+    shifted = Number(`${str}e${d}`);
+  }
+  const rounded = Math.round(shifted);
+  const result = sign * Number(`${rounded}e-${d}`);
+  return Object.is(result, -0) ? 0 : result;
+}
+
+export function formatFixedDecimals(amount: number | string, decimals = 2): string {
+  const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 6 ? decimals : 2;
+  return roundToCents(amount, d).toFixed(d);
 }
 export function parseRate(rate: any): number {
   return resolveTaxRate(rate);
@@ -144,7 +169,7 @@ export function calculateCommercialTotals(payload: CalculationInput = {}): Comme
     subTotal: grossSubtotal,
     discount: discountPct,
     discountedPrice: discountAmount,
-    btw: totalVat.toFixed(2),
+    btw: formatFixedDecimals(totalVat, 2),
     total: totalPayable,
     net: totalNet,
     totalVat,

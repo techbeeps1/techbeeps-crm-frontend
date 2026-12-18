@@ -10,6 +10,8 @@
  * 5. Deterministic synthetic test fixture: Independent of third-party network APIs.
  */
 
+import { roundToCents } from './moneyCalculator';
+
 export interface DepotConfig {
   name: string;
   address: string;
@@ -23,7 +25,7 @@ export const DEFAULT_DEPOT: DepotConfig = {
 };
 
 export function roundToTwo(num: number): number {
-  return Math.round((Number(num || 0) + Number.EPSILON) * 100) / 100;
+  return roundToCents(num);
 }
 
 export interface RouteLeg {

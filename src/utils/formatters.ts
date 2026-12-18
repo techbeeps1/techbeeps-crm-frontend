@@ -1,6 +1,7 @@
 /**
  * Shared Dutch/European date (dd-mm-yyyy) and currency (EUR 1.234,56) formatters.
  */
+import { roundToCents } from './moneyCalculator';
 
 export function formatDateDDMMYYYY(value: unknown, fallback = '—'): string {
   if (!value) return fallback;
@@ -18,7 +19,7 @@ export function formatDateDDMMYYYY(value: unknown, fallback = '—'): string {
 
 export function formatCurrencyEUR(value: unknown, includeSymbol = true): string {
   const num = Number(value);
-  const safe = Number.isFinite(num) ? num : 0;
+  const safe = Number.isFinite(num) ? roundToCents(num) : 0;
   const formatted = new Intl.NumberFormat('nl-NL', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

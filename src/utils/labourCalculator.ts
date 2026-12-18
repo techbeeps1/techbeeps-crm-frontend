@@ -11,12 +11,9 @@
  */
 
 import { convertToTimeFormat, handleTimeToQuantity } from './timeUtil';
+import { roundToCents } from './moneyCalculator';
 
-export { convertToTimeFormat, handleTimeToQuantity };
-
-export function roundToCents(num: number): number {
-  return Math.round((Number(num || 0) + Number.EPSILON) * 100) / 100;
-}
+export { convertToTimeFormat, handleTimeToQuantity, roundToCents };
 
 export interface LabourCostResult {
   elapsedHours: number;

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { roundToCents } from './moneyCalculator';
 
 export interface CurrencyItem {
   code: string;
@@ -100,9 +101,11 @@ export function formatCurrency(
   const decimals = options?.decimals !== undefined ? options.decimals : settings.decimals;
   const position = options?.position || settings.position;
   const symbol = options?.symbol || settings.symbol;
+  const matchedCurrency = SUPPORTED_CURRENCIES.find((c) => c.code === settings.code || c.symbol === symbol);
+  const locale = matchedCurrency?.locale || 'nl-NL';
 
-  const num = Number(amount);
-  const formattedNumber = num.toLocaleString('en-US', {
+  const rounded = roundToCents(Number(amount), decimals);
+  const formattedNumber = rounded.toLocaleString(locale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });

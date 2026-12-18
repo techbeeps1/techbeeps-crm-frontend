@@ -22,6 +22,7 @@ import Loader from '../../common/Loader';
 import InvoicePopup from './Invoicing';
 import LinkQuotePopup from '../Quotes/LinkQuotePopup';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
+import { roundToCents } from '../../utils/moneyCalculator';
 import { formatDateOnly } from '../../utils/timezoneUtil';
 import { formatLabel } from '../../utils/labelUtil';
 
@@ -672,9 +673,10 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {data?.items?.map((item, index) => {
-                const qty = Number(item?.quantity) || 1;
+                const rawQty = item?.quantity;
+                const qty = (rawQty !== undefined && rawQty !== null && rawQty !== '') ? Number(rawQty) : 0;
                 const price = Number(item?.price) || 0;
-                const lineTotal = qty * price;
+                const lineTotal = item?.lineTotal !== undefined ? roundToCents(item.lineTotal) : roundToCents(qty * price);
                 return (
                   <tr
                     key={index}
@@ -761,7 +763,7 @@ const Invoice = ({ data, notes, fetchInvoice }) => {
                   <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                     <span>Net Base (Excl. VAT)</span>
                     <span className="font-mono text-slate-700 dark:text-slate-300">
-                      {formatCurrency(Math.max(0, subTotalNum - discountAmount - (Number(data?.btw) || 0)))}
+                      {formatCurrency(Math.max(0, roundToCents(subTotalNum - discountAmount - (Number(data?.btw) || 0))))}
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">

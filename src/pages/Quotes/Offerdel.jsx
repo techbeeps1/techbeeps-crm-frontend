@@ -36,6 +36,7 @@ import InvoicePopup from '../InvoicePage/Invoicing';
 import LinkQuotePopup from './LinkQuotePopup';
 import { toast } from 'react-toastify';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
+import { roundToCents } from '../../utils/moneyCalculator';
 import { formatLabel } from '../../utils/labelUtil';
 
 const Offer = ({ data, notes, fetchInvoice }) => {
@@ -1160,7 +1161,7 @@ const Offer = ({ data, notes, fetchInvoice }) => {
                     {item?.btw}%
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
-                    {formatCurrency(item?.lineTotal !== undefined ? item.lineTotal : ((parseFloat(item?.price) || 0) * (item?.quantity !== undefined && item?.quantity !== null && item?.quantity !== '' ? Number(item?.quantity) : 0)))}
+                    {formatCurrency(item?.lineTotal !== undefined ? roundToCents(item.lineTotal) : roundToCents((parseFloat(item?.price) || 0) * (item?.quantity !== undefined && item?.quantity !== null && item?.quantity !== '' ? Number(item?.quantity) : 0)))}
                   </td>
                 </tr>
               ))}

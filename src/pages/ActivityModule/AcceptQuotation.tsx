@@ -18,6 +18,7 @@ import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import { useCurrency, formatCurrency } from '../../utils/currencyUtil';
+import { calculateCommercialTotals, roundToCents } from '../../utils/moneyCalculator';
 import { sanitizeHtml } from '../../utils/sanitizeUtil';
 import { ENUM_TRANSLATIONS } from '../../utils/labelUtil';
 
@@ -61,8 +62,8 @@ const formatAddress = (addr: any): string => {
 
 const formatCleanAmount = (val: any): string => {
     const num = Number(val);
-    if (isNaN(num)) return '0.00';
-    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (isNaN(num)) return '0,00';
+    return roundToCents(num).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 const AcceptOffer: React.FC = () => {
@@ -929,7 +930,7 @@ const AcceptOffer: React.FC = () => {
                                                     const isOpt = Boolean(item.isOptional);
                                                     const isSelected = !isOpt || optionalSelections[idx] !== false;
                                                     const canToggle = isOpt && !['accepted', 'rejected', 'declined', 'revoked', 'superseded', 'draft'].includes((data?.Status || '').toLowerCase()) && !data?.isSuperseded;
-                                                    const rawLineTotal = item.lineTotal !== undefined ? Number(item.lineTotal) : (qty * price);
+                                                    const rawLineTotal = item.lineTotal !== undefined ? roundToCents(item.lineTotal) : roundToCents(qty * price);
                                                     const lineTotal = isSelected ? rawLineTotal : 0;
                                                     const btw = item.btw !== undefined && item.btw !== null ? item.btw : (item.tax || 21);
                                                     return (
@@ -980,27 +981,15 @@ const AcceptOffer: React.FC = () => {
                                         let calcTotal = Number(data?.total || 0);
                                         if (hasOptional) {
                                             const activeItems = itemsList.filter((it: any, idx: number) => !it?.isOptional || optionalSelections[idx] !== false);
-                                            const grossSub = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity || 0) * Number(it.price || 0)), 0);
-                                            const discPct = Number(data?.discount || 0);
-                                            const discAmt = discPct > 0 ? grossSub * (discPct / 100) : Number(data?.discountedPrice || 0);
-                                            const factor = grossSub > 0 ? Math.max(0, 1 - discAmt / grossSub) : 1;
-                                            if (isInclusive) {
-                                                calcTotal = Math.max(0, grossSub - discAmt);
-                                                calcSub = activeItems.reduce((acc: number, it: any) => {
-                                                    const line = Number(it.quantity || 0) * Number(it.price || 0) * factor;
-                                                    const rate = parseFloat(String(it.btw ?? 21).replace('%', '')) || 0;
-                                                    return acc + line / (1 + rate / 100);
-                                                }, 0);
-                                                calcVat = calcTotal - calcSub;
-                                            } else {
-                                                calcSub = Math.max(0, grossSub - discAmt);
-                                                calcVat = activeItems.reduce((acc: number, it: any) => {
-                                                    const line = Number(it.quantity || 0) * Number(it.price || 0) * factor;
-                                                    const rate = parseFloat(String(it.btw ?? 21).replace('%', '')) || 0;
-                                                    return acc + line * (rate / 100);
-                                                }, 0);
-                                                calcTotal = calcSub + calcVat;
-                                            }
+                                            const optCalc = calculateCommercialTotals({
+                                                items: activeItems,
+                                                vat: isInclusive ? 'inclusive' : 'exclusive',
+                                                discount: Number(data?.discount || 0),
+                                                discountedPrice: Number(data?.discount || 0) > 0 ? undefined : Number(data?.discountedPrice || 0),
+                                            });
+                                            calcSub = optCalc.subTotal;
+                                            calcVat = optCalc.totalVat;
+                                            calcTotal = optCalc.total;
                                         }
                                         return (
                                     <div className="flex justify-end">

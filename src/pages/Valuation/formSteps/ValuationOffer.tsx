@@ -6,7 +6,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { IconButton } from '@mui/material';
 import axios from 'axios';
 import { formatCurrency } from '../../../utils/currencyUtil';
-import { calculateCommercialTotals } from '../../../utils/moneyCalculator';
+import { calculateCommercialTotals, formatFixedDecimals } from '../../../utils/moneyCalculator';
 import { useDynamicTaxOptions } from '../../../utils/taxCatalog';
 import { generateTargetLines, reconcilePackageLines, deriveComponentId } from '../../../utils/packageLineRebuilder';
 import { convertToTimeFormat, handleTimeToQuantity } from '../../../utils/timeUtil';
@@ -349,10 +349,10 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
     const discountedSubtotal = subtotal - discountAmount;
 
     useEffect(() => {
-        setValue('offer.subTotal', subtotal?.toFixed(2));
-        setValue('offer.discountedPrice', discountAmount?.toFixed(2));
-        setValue('offer.btw', taxTotal?.toFixed(2));
-        setValue('offer.total', total?.toFixed(2));
+        setValue('offer.subTotal', formatFixedDecimals(subtotal, 2));
+        setValue('offer.discountedPrice', formatFixedDecimals(discountAmount, 2));
+        setValue('offer.btw', formatFixedDecimals(taxTotal, 2));
+        setValue('offer.total', formatFixedDecimals(total, 2));
         setValue('offer.vat', vatSelected);
         setValue('estimateData', estimateData);
     }, [total, setValue, taxTotal, subtotal, discountAmount, vatSelected, estimateData]);
@@ -709,7 +709,7 @@ const ValuationOffer: React.FC<any> = ({ packageData, setAppendedItems, appended
                     <input
                         type="hidden"
                         min={0}
-                        value={discountAmount.toFixed(2)}
+                        value={formatFixedDecimals(discountAmount, 2)}
                         className="mt-1 block w-1/2 p-3 shadow text-lg"
                         {...register('offer.discountedPrice', { valueAsNumber: true })}
                     />
