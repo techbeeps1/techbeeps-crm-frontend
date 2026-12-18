@@ -37,7 +37,7 @@ export const OPERATIONAL_TRIGGERS = [
   { key: 'cancellation', label: 'Booking: Cancellation Notice' },
   { key: 'paymentReminder', label: 'Payment: 1st Reminder Notice' },
   { key: 'paymentReminder2', label: 'Payment: Final Notice' },
-  { key: 'employeeWelcome', label: 'Internal: Employee Welcome & Credentials' },
+  { key: 'employeeWelcome', label: 'Internal: Employee Welcome & Set Password Invite' },
   { key: 'taskAssignment', label: 'Internal: Task Assignment Notice' },
   { key: 'thankyou', label: 'Customer: Thank You & Feedback' },
   { key: 'storageInovice', label: 'Storage: Monthly Rental Invoice' },

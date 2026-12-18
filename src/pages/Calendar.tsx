@@ -115,6 +115,7 @@ export function TaskPlanningCalendar({
   const [showResourceBoard, setShowResourceBoard] = useState(false);
   const [boardDate, setBoardDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [rawAppointments, setRawAppointments] = useState<any[]>([]);
+  const [publishingDay, setPublishingDay] = useState(false);
 
   const fetchAppointments = async () => {
     setLoading(true);
@@ -446,8 +447,6 @@ export function TaskPlanningCalendar({
       </div>
     );
   }
-
-  const [publishingDay, setPublishingDay] = useState(false);
 
   const handlePublishWholeDay = async () => {
     const drafts = (rawAppointments || []).filter((a: any) => {

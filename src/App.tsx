@@ -21,6 +21,7 @@ const UserRoot = lazy(() => import('./pages/Authentication/UserRoot'));
 const ThankYouPage = lazy(() => import('./pages/ActivityModule/ThankYouPage'));
 const ValuationPage = lazy(() => import('./pages/Valuation/ValuationPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const SetPassword = lazy(() => import('./pages/Authentication/SetPassword'));
 
 const ProtectedRoute = ({
   access,
@@ -162,6 +163,7 @@ function App() {
 
             <Route path="/quotes/accept/:invoiceId" element={<AcceptQuotation />} />
             <Route path="/thankyou" element={<ThankYouPage />} />
+            <Route path="/set-password" element={<SetPassword />} />
           </Routes>
           </Suspense>
           </ErrorBoundary>

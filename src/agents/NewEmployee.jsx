@@ -1,12 +1,10 @@
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { Modal } from '@mui/material';
 import { useForm, Controller } from 'react-hook-form';
 import { apiPath } from '../../apiPath';
 import axios from 'axios';
-import { validatePassword } from '../utils/passwordPolicy';
 import { toast } from 'react-toastify';
 import Loader from '../common/Loader';
-import { EmailContext } from '../EmailProvider/EmailContext';
 import DocumentSelected from '../pages/customerDetails/DocumentSelected';
 import {
   FiPlus,
@@ -49,7 +47,6 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
   const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupStatus, setLookupStatus] = useState(null);
-  const { settings } = useContext(EmailContext);
 
   const notify = (message) => toast.success(message);
   const notifyError = (message) =>
@@ -170,11 +167,6 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
       notifyError('Country is required');
       return;
     }
-    const pwErr = validatePassword(data.password || '');
-    if (pwErr) {
-      notifyError(pwErr);
-      return;
-    }
 
     setLoading(true);
     const transformedData = {
@@ -203,7 +195,6 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
       },
       drivingLicense: data.selectedLicenses || [],
       skills: data.skills || [],
-      password: data.password,
       role: data.role || 'Staff',
       access:
         data.role === 'Admin'
@@ -215,33 +206,29 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
     };
 
     try {
-      await axios.post(`${apiPath}/user/register`, transformedData);
-      await sendMail(transformedData);
+      const token = localStorage.getItem('token');
+      const res = await axios.post(`${apiPath}/user/invite`, transformedData, {
+        withCredentials: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       handleForceClose();
       handler();
-      notify('Employee created successfully!');
+      if (res?.data?.emailDispatched === false) {
+        toast.warning(
+          res?.data?.msg ||
+            'Employee created, but invite email could not be sent. Use Resend Invite from the list.'
+        );
+      } else {
+        notify(res?.data?.msg || 'Employee invited! A set-password link has been emailed.');
+      }
     } catch (error) {
       notifyError(
         error?.response?.data?.msg === 'User already exists'
           ? 'User Email already exists'
-          : error?.response?.data?.msg || 'Error registering employee'
+          : error?.response?.data?.msg || 'Error inviting employee'
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const sendMail = async (detail) => {
-    try {
-      const emailPayload = { ...detail };
-      delete emailPayload.password;
-      await axios.post(`${apiPath}/email/send_email`, {
-        emailTemplateId: settings?.emailTemplates?.employeeWelcome || '67482f4178cf7071e2d8465b',
-        extraData: emailPayload,
-        subject: `Welcome ${detail.username} to Universal Movers B.V.`,
-      });
-    } catch (error) {
-      console.error(`Error in sending mail: ${error.message}`);
     }
   };
 
@@ -939,24 +926,16 @@ const MultiStepPopup = ({ skills, licenses, handler, countries }) => {
                           )}
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            Password <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="password"
-                            placeholder="Minimum 12 characters"
-                            {...register('password', {
-                              required: 'Password is required',
-                              validate: (value) => validatePassword(value) || true,
-                            })}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs placeholder:text-slate-400"
-                          />
-                          {errors.password && (
-                            <p className="text-rose-500 text-xs mt-1">
-                              {errors.password.message}
+                        <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-primary/20 bg-primary/5 dark:bg-primary/10">
+                          <FiLock className="text-primary text-sm shrink-0 mt-0.5" />
+                          <div>
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              Secure Set-Password Invite
                             </p>
-                          )}
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                              When you create this employee, the server will email them a single-use Set Password link (valid for 48 hours). No password is set or emailed by an administrator.
+                            </p>
+                          </div>
                         </div>
                       </div>
 

@@ -12,6 +12,7 @@ import {
   FiX,
   FiUsers,
   FiTruck,
+  FiMail,
 } from 'react-icons/fi';
 import { UserContext } from '../UserContext';
 import MultiStepPopup from './NewEmployee';
@@ -24,6 +25,7 @@ const Agentslist = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedAgent, setSelectedAgent] = useState(null);
+  const [resendingId, setResendingId] = useState(null);
   const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [countries, setCountries] = useState(null);
@@ -40,6 +42,28 @@ const Agentslist = () => {
 
   const notify = (message) => toast.success(message);
   const notifyError = (message) => toast.error(message, { autoClose: 2000 });
+
+  const handleResendInvite = async (item, e) => {
+    if (e) e.stopPropagation();
+    if (!item?._id || resendingId === item._id) return;
+    setResendingId(item._id);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.post(
+        `${apiPath}/user/resend-invite/${item._id}`,
+        {},
+        {
+          withCredentials: true,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+      notify(res?.data?.msg || `Invite resent to ${item.email}`);
+    } catch (err) {
+      notifyError(err?.response?.data?.msg || 'Failed to resend invite');
+    } finally {
+      setResendingId(null);
+    }
+  };
 
   const getUserStatus = (user) => {
     if (user?.isRestricted) return 'restricted';
@@ -436,9 +460,16 @@ const Agentslist = () => {
                               {initial}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-900 dark:text-white truncate">
-                                {item.username}
-                              </p>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <p className="font-bold text-slate-900 dark:text-white truncate">
+                                  {item.username}
+                                </p>
+                                {item.passwordPending && (
+                                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                    Invite Pending
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[11px] text-slate-400 truncate">
                                 {item.email || 'No email'}
                               </p>
@@ -516,6 +547,16 @@ const Agentslist = () => {
                             className="inline-flex items-center gap-1"
                             onClick={(e) => e.stopPropagation()}
                           >
+                            {item.passwordPending && (
+                              <button
+                                onClick={(e) => handleResendInvite(item, e)}
+                                disabled={resendingId === item._id}
+                                className="p-1.5 rounded-lg text-amber-500 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-40 transition-all cursor-pointer"
+                                title="Resend Invite Email"
+                              >
+                                <FiMail className="text-sm" />
+                              </button>
+                            )}
                             <button
                               onClick={() => setSelectedStaff(item)}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-all cursor-pointer"
